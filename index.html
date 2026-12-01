@@ -483,7 +483,14 @@ const toast = (msg, type='') => {
   setTimeout(() => t.classList.remove('show'), 3000);
 };
 
-const fmtPnL = (v) => v != null ? (v >= 0 ? '+' : '') + Number(v).toFixed(2) + '$' : '—';
+const fmtPnL = (v) => v != null && Number.isFinite(Number(v)) ? (Number(v) >= 0 ? '+' : '') + Number(v).toFixed(2) + '$' : '—';
+
+// ── RENDER SEGURO (todo valor que viene del documento pasa por acá antes de entrar a innerHTML) ──
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arr = v => Array.isArray(v) ? v : [];                         // lista manipulada → vacía, no rompe el render
+const resCls = v => ['win','loss','be'].includes(v) ? v : '';       // whitelist para atributos class
+const num = v => (v == null || v === '' || !Number.isFinite(Number(v))) ? '—' : String(Number(v));
+const isImgData = v => typeof v === 'string' && v.startsWith('data:image/');   // sin URLs externas
 
 const getActiveTags = (containerId) =>
   Array.from(document.querySelectorAll(`#${containerId} .tag.active`)).map(t => t.textContent.trim());
@@ -584,10 +591,12 @@ const handleSlotFile = async (key, file) => {
 // Imágenes de un trade: legacy embebido (t.imgs) + subcolección (gana la subcolección). Solo bajo demanda.
 const loadImgs = async (t) => {
   if (imgCache.has(t.id)) return imgCache.get(t.id);
-  const out = { ...(t.imgs || {}) };
-  if (t.imgTfs?.length) {
+  const out = {};
+  // solo dataURL de imagen (ni URLs externas ni pixeles de rastreo), tanto legacy como subcolección
+  Object.entries(t.imgs && typeof t.imgs === 'object' ? t.imgs : {}).forEach(([k, v]) => { if (isImgData(v)) out[k] = v; });
+  if (arr(t.imgTfs).length) {
     const snap = await getDocs(query(collection(db,'trades',t.id,'imgs'), where('uid','==',t.uid)));
-    snap.forEach(d => { out[d.id] = d.data().data; });
+    snap.forEach(d => { const v = d.data().data; if (isImgData(v)) out[d.id] = v; });
   }
   imgCache.set(t.id, out);
   if (imgCache.size > 10) imgCache.delete(imgCache.keys().next().value);
@@ -632,7 +641,7 @@ onAuthStateChanged(auth, user => {
     $('appContent').style.display = 'block';
     $('mainContent').style.display = 'none';
     $('hdrRight').innerHTML = `
-      <div class="user-badge"><span class="user-name">${user.displayName||user.email}</span></div>
+      <div class="user-badge"><span class="user-name">${esc(user.displayName||user.email)}</span></div>
       <button class="btn-sm btn-logout" id="logoutBtn">Salir</button>`;
     $('logoutBtn').addEventListener('click', doLogout);
     loadTrades();
@@ -815,7 +824,7 @@ const editTrade = (id) => {
   if(t.adherencia) {
     ['kz','setup','size','sl'].forEach(k => {
       const v = t.adherencia[k];
-      if(!v) return;
+      if(v !== 'si' && v !== 'no') return;                         // whitelist: nunca un valor crudo en el selector
       const btn = document.querySelector(`#adh-${k} .adh-btn[data-val="${v}"]`);
       if(btn) btn.classList.add(`sel-${v}`);
     });
@@ -836,20 +845,20 @@ const renderTrades = (trades) => {
     return;
   }
   list.innerHTML = trades.map(t => `
-    <div class="trade-item ${t.resultado||''}" data-id="${t.id}">
+    <div class="trade-item ${resCls(t.resultado)}" data-id="${esc(t.id)}">
       <div class="trade-top">
         <div>
-          <div class="trade-pair">${t.par||'—'} <span style="font-size:11px;font-weight:400;color:var(--gt)">${t.direccion||''}</span></div>
-          <div class="trade-date">${t.fecha||''} ${t.hora||''}</div>
+          <div class="trade-pair">${esc(t.par||'—')} <span style="font-size:11px;font-weight:400;color:var(--gt)">${esc(t.direccion)}</span></div>
+          <div class="trade-date">${esc(t.fecha)} ${esc(t.hora)}</div>
         </div>
-        <div class="trade-result ${t.resultado||''}">${fmtPnL(t.pnl)}</div>
+        <div class="trade-result ${resCls(t.resultado)}">${fmtPnL(t.pnl)}</div>
       </div>
       <div class="trade-meta">
-        ${t.kz?`<span class="trade-badge">${t.kz}</span>`:''}
-        ${(t.setups||[]).map(s=>`<span class="trade-badge">${s}</span>`).join('')}
-        ${t.rr?`<span class="trade-badge">R:R ${t.rr}</span>`:''}
-        ${t.emocional?`<span class="trade-badge">${t.emocional}</span>`:''}
-        ${t.adhPct!=null?`<span class="trade-badge" style="color:${t.adhPct>=75?'var(--grn)':'var(--red)'}">Plan ${t.adhPct}%</span>`:''}
+        ${t.kz?`<span class="trade-badge">${esc(t.kz)}</span>`:''}
+        ${arr(t.setups).map(s=>`<span class="trade-badge">${esc(s)}</span>`).join('')}
+        ${t.rr?`<span class="trade-badge">R:R ${num(t.rr)}</span>`:''}
+        ${t.emocional?`<span class="trade-badge">${esc(t.emocional)}</span>`:''}
+        ${t.adhPct!=null?`<span class="trade-badge" style="color:${t.adhPct>=75?'var(--grn)':'var(--red)'}">Plan ${num(t.adhPct)}%</span>`:''}
       </div>
     </div>`).join('');
 
@@ -885,37 +894,37 @@ const openDetail = (id) => {
   $('modalTitle').textContent = `${t.par||'—'} — ${t.fecha||''}`;
   $('modalBody').innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
-      <div><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:3px">Dirección</div><div style="font-weight:700;color:var(--blue)">${t.direccion||'—'}</div></div>
+      <div><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:3px">Dirección</div><div style="font-weight:700;color:var(--blue)">${esc(t.direccion||'—')}</div></div>
       <div><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:3px">Resultado</div>
         <div style="font-weight:700;color:${t.resultado==='win'?'var(--grn)':t.resultado==='loss'?'var(--red)':'var(--yel)'}">
-          ${fmtPnL(t.pnl)} / ${t.pips||'—'} pips</div></div>
+          ${fmtPnL(t.pnl)} / ${num(t.pips)} pips</div></div>
       <div><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:3px">Entrada / SL / TP</div>
-        <div style="font-family:'DM Mono',monospace;font-size:11px">${t.entrada||'—'} / ${t.sl||'—'} / ${t.tp||'—'}</div></div>
+        <div style="font-family:'DM Mono',monospace;font-size:11px">${num(t.entrada)} / ${num(t.sl)} / ${num(t.tp)}</div></div>
       <div><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:3px">Lote / R:R</div>
-        <div style="font-family:'DM Mono',monospace;font-size:11px">${t.lote||'—'} / ${t.rr||'—'}</div></div>
-      <div><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:3px">Killzone</div><div>${t.kz||'—'}</div></div>
-      <div><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:3px">Estado emocional</div><div>${t.emocional||'—'}</div></div>
+        <div style="font-family:'DM Mono',monospace;font-size:11px">${num(t.lote)} / ${num(t.rr)}</div></div>
+      <div><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:3px">Killzone</div><div>${esc(t.kz||'—')}</div></div>
+      <div><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:3px">Estado emocional</div><div>${esc(t.emocional||'—')}</div></div>
     </div>
-    ${(t.setups||[]).length?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Setups</div><div style="display:flex;gap:5px;flex-wrap:wrap">${t.setups.map(s=>`<span class="trade-badge">${s}</span>`).join('')}</div></div>`:''}
-    ${(t.errores||[]).length?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--red);text-transform:uppercase;font-weight:600;margin-bottom:5px">Errores</div><div style="display:flex;gap:5px;flex-wrap:wrap">${t.errores.map(e=>`<span class="trade-badge" style="color:var(--red)">${e}</span>`).join('')}</div></div>`:''}
-    ${t.adhPct!=null?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Adherencia al plan</div><div style="font-weight:700;color:${t.adhPct>=75?'var(--grn)':'var(--red)'}">${t.adhPct}%</div></div>`:''}
-    ${t.notas?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Notas</div><p style="font-size:12px;line-height:1.6">${t.notas}</p></div>`:''}
-    ${t.lecciones?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Lecciones</div><p style="font-size:12px;line-height:1.6">${t.lecciones}</p></div>`:''}
+    ${arr(t.setups).length?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Setups</div><div style="display:flex;gap:5px;flex-wrap:wrap">${arr(t.setups).map(s=>`<span class="trade-badge">${esc(s)}</span>`).join('')}</div></div>`:''}
+    ${arr(t.errores).length?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--red);text-transform:uppercase;font-weight:600;margin-bottom:5px">Errores</div><div style="display:flex;gap:5px;flex-wrap:wrap">${arr(t.errores).map(e=>`<span class="trade-badge" style="color:var(--red)">${esc(e)}</span>`).join('')}</div></div>`:''}
+    ${t.adhPct!=null?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Adherencia al plan</div><div style="font-weight:700;color:${t.adhPct>=75?'var(--grn)':'var(--red)'}">${num(t.adhPct)}%</div></div>`:''}
+    ${t.notas?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Notas</div><p style="font-size:12px;line-height:1.6">${esc(t.notas)}</p></div>`:''}
+    ${t.lecciones?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Lecciones</div><p style="font-size:12px;line-height:1.6">${esc(t.lecciones)}</p></div>`:''}
     ${(t.imgTfs||[]).length||(t.imgs&&Object.keys(t.imgs).length)?`
       <div style="margin-bottom:14px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:8px">Evidencia visual</div>
       <div class="modal-imgs" id="detailImgs"><div style="font-size:11px;color:var(--gt)">Cargando evidencia…</div></div></div>`:''}
-    ${t.customFields&&Object.keys(t.customFields).length?`
+    ${t.customFields&&typeof t.customFields==='object'&&Object.keys(t.customFields).length?`
       <div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Campos personalizados</div>
-      ${Object.entries(t.customFields).map(([k,v])=>`<div style="font-size:12px;margin-bottom:3px"><strong>${k}:</strong> ${v}</div>`).join('')}</div>`:''}
+      ${Object.entries(t.customFields).map(([k,v])=>`<div style="font-size:12px;margin-bottom:3px"><strong>${esc(k)}:</strong> ${esc(v)}</div>`).join('')}</div>`:''}
     <div style="display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--gl)">
-      <button class="btn-edit" data-edit="${t.id}">✏️ Editar</button>
-      <button class="btn-danger" data-delete="${t.id}">🗑 Eliminar</button>
+      <button class="btn-edit" data-edit="${esc(t.id)}">✏️ Editar</button>
+      <button class="btn-danger" data-delete="${esc(t.id)}">🗑 Eliminar</button>
     </div>`;
 
   const box = $('detailImgs');
   if(box) loadImgs(t).then(imgs => {
     if(!box.isConnected) return;                                   // se abrió otro detalle mientras cargaba
-    const items = TF_ORDER.filter(tf => imgs[tf.key]).map(tf => ({ src: imgs[tf.key], label: tf.label }));
+    const items = TF_ORDER.filter(tf => isImgData(imgs[tf.key])).map(tf => ({ src: imgs[tf.key], label: tf.label }));
     if(!items.length) { box.innerHTML = '<div style="font-size:11px;color:var(--gt)">Sin imágenes</div>'; return; }
     box.innerHTML = items.map((it, i) => `
       <div><div style="font-size:9px;color:var(--gt);margin-bottom:3px;text-transform:uppercase">${it.label}</div>
@@ -1146,15 +1155,15 @@ function showDayDetail(dateStr){
   const pnl=dt.reduce((s,t)=>s+(t.pnl||0),0);
   detail.innerHTML=`<div class="card" style="margin-top:10px">
     <div class="card-hdr"><div class="card-num">📅</div>
-    <div class="card-title">${dateStr} — ${dt.length} operación(es)</div>
+    <div class="card-title">${esc(dateStr)} — ${dt.length} operación(es)</div>
     <div style="margin-left:auto;font-family:'DM Mono',monospace;font-size:13px;font-weight:700;color:${pnl>=0?'var(--grn)':'var(--red)'}">${fmtPnL(pnl)}</div></div>
     <div class="trade-list" id="dayList"></div></div>`;
   const dayList=$('dayList');
   dayList.innerHTML=dt.map(t=>`
-    <div class="trade-item ${t.resultado||''}" data-id="${t.id}">
+    <div class="trade-item ${resCls(t.resultado)}" data-id="${esc(t.id)}">
       <div class="trade-top">
-        <div><div class="trade-pair">${t.par||'—'} ${t.direccion||''}</div><div class="trade-date">${t.hora||''} · ${t.kz||'—'}</div></div>
-        <div class="trade-result ${t.resultado||''}">${fmtPnL(t.pnl)}</div>
+        <div><div class="trade-pair">${esc(t.par||'—')} ${esc(t.direccion)}</div><div class="trade-date">${esc(t.hora)} · ${esc(t.kz||'—')}</div></div>
+        <div class="trade-result ${resCls(t.resultado)}">${fmtPnL(t.pnl)}</div>
       </div>
     </div>`).join('');
   dayList.querySelectorAll('.trade-item').forEach(el=>{
