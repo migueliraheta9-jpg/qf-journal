@@ -405,12 +405,15 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--gd);min-h
 <!-- MENTOR -->
 <div id="tab-mentor" class="main" style="display:none">
   <div class="card">
-    <div class="card-hdr"><div class="card-num" style="background:var(--ora)">M</div><div class="card-title">Tu link de mentor</div></div>
-    <p style="font-size:12px;color:var(--gt);margin-bottom:10px">Comparte este link con tu mentor para que revise tu historial completo.</p>
-    <div class="share-url" id="shareUrl">—</div>
-    <div class="btn-row"><button class="btn-share" id="copyShareBtn">📋 Copiar link</button></div>
+    <div class="card-hdr"><div class="card-num" style="background:var(--ora)">M</div><div class="card-title">Mis mentores</div></div>
+    <p style="font-size:12px;color:var(--gt);margin-bottom:10px">Los mentores que autorices pueden ver todo tu historial, con imágenes, en solo lectura. Máximo 5.</p>
+    <div class="mentor-stats" id="myMentorsList"></div>
+    <div class="btn-row">
+      <input class="search-input" type="email" id="mentorEmail" placeholder="email del mentor">
+      <button class="btn-secondary" id="addMentorBtn">+ Agregar</button>
+      <button class="btn-share" id="qfaMentorBtn">⭐ Autorizar a mi mentor QFA</button>
+    </div>
   </div>
-  <div id="mentorView"><div class="empty"><div class="empty-icon">👁</div>Comparte el link de arriba con tu mentor.</div></div>
 </div>
 
 </div><!-- end appContent -->
@@ -436,7 +439,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--gd);min-h
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, query, where, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, getDoc, setDoc, doc, query, where, writeBatch, deleteField, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ── FIREBASE ──
 const app = initializeApp({
@@ -450,6 +453,7 @@ const app = initializeApp({
 const auth = getAuth(app);
 const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: 'select_account' });   // siempre ofrecer elegir cuenta (alumno/mentor)
 
 // ── STATE ──
 let currentUser = null;
@@ -646,8 +650,10 @@ onAuthStateChanged(auth, user => {
     $('logoutBtn').addEventListener('click', doLogout);
     loadTrades();
     setDefaultDate();
-    $('shareUrl').textContent = `${location.origin}${location.pathname}?mentor=${user.uid}`;
+    initMentorship(user);
   } else {
+    myMentors = [];
+    renderMyMentors();
     $('loginScreen').style.display = 'flex';
     $('mainNav').style.display = 'none';
     $('appContent').style.display = 'none';
@@ -1174,49 +1180,87 @@ function showDayDetail(dateStr){
 $('calPrev').addEventListener('click',()=>{calMonth--;if(calMonth<0){calMonth=11;calYear--;}renderCalendar();});
 $('calNext').addEventListener('click',()=>{calMonth++;if(calMonth>11){calMonth=0;calYear++;}renderCalendar();});
 
-// ── SHARE / MENTOR ──
-$('copyShareBtn').addEventListener('click',()=>{
-  navigator.clipboard.writeText($('shareUrl').textContent).catch(()=>{});
-  toast('Link copiado ✅','success');
-});
+// ── MENTORÍA: lado alumno (users/{uid}.mentors) ──
+const QFA_MENTOR_EMAIL = 'migueliraheta.9@gmail.com';
+const MAX_MENTORS = 5;
+let myMentors = [];
 
-// Check mentor param
-const mentorUID = new URLSearchParams(location.search).get('mentor');
-if(mentorUID){
-  onAuthStateChanged(auth, async user => {
-    if(!user) return;
-    try {
-      const snap = await getDocs(query(collection(db,'trades'),where('uid','==',mentorUID)));
-      const trades = snap.docs.map(d=>({id:d.id,...d.data()}))
-        .sort((a,b)=>(b.fecha+b.hora).localeCompare(a.fecha+a.hora));
-      const mv=$('mentorView');
-      if(!trades.length){mv.innerHTML='<div class="empty">Este trader aún no tiene operaciones.</div>';return;}
-      const total=trades.length,wins=trades.filter(t=>t.resultado==='win').length;
-      const pnl=trades.reduce((s,t)=>s+(t.pnl||0),0);
-      const adhVals=trades.filter(t=>t.adhPct!=null).map(t=>t.adhPct);
-      const avgAdh=adhVals.length?Math.round(adhVals.reduce((a,b)=>a+b,0)/adhVals.length):null;
-      mv.innerHTML=`<div class="card">
-        <div class="card-hdr"><div class="card-num" style="background:var(--ora)">M</div><div class="card-title">Historial del trader</div></div>
-        <div class="mentor-stats">
-          <span class="mentor-stat">${total} operaciones</span>
-          <span class="mentor-stat">WR ${Math.round(wins/total*100)}%</span>
-          <span class="mentor-stat">PnL ${fmtPnL(pnl)}</span>
-          ${avgAdh!=null?`<span class="mentor-stat">Plan ${avgAdh}%</span>`:''}
-        </div>
-        <div class="trade-list" style="margin-top:12px" id="mentorList"></div></div>`;
-      const ml=$('mentorList');
-      ml.innerHTML=trades.slice(0,20).map(t=>`
-        <div class="trade-item ${t.resultado||''}" style="cursor:default">
-          <div class="trade-top">
-            <div><div class="trade-pair">${t.par||'—'} ${t.direccion||''}</div><div class="trade-date">${t.fecha||''} · ${t.kz||'—'}</div></div>
-            <div class="trade-result ${t.resultado||''}">${fmtPnL(t.pnl)}</div>
-          </div>
-          ${t.notas?`<p style="font-size:11px;color:var(--gt);margin-top:4px;line-height:1.5">${t.notas.slice(0,150)}</p>`:''}
-          ${t.adhPct!=null?`<div style="font-size:10px;margin-top:4px;color:${t.adhPct>=75?'var(--grn)':'var(--red)'}">Adherencia: ${t.adhPct}%</div>`:''}
-        </div>`).join('');
-    }catch(e){console.error(e);}
-  });
+async function initMentorship(user) {
+  const email = (user.email || '').toLowerCase();
+  const ref = doc(db, 'users', user.uid);
+  try {
+    // merge: crea/actualiza el perfil sin tocar 'mentors'
+    await setDoc(ref, { displayName: user.displayName || '', email, updatedAt: new Date().toISOString() }, { merge: true });
+    myMentors = arr((await getDoc(ref)).data()?.mentors);
+    renderMyMentors();
+  } catch(e) {
+    console.error(e);
+    toast('Error al cargar tus mentores','error');
+  }
 }
+
+function renderMyMentors() {
+  const list = $('myMentorsList');
+  list.textContent = '';
+  if(!myMentors.length) {
+    const p = document.createElement('span');
+    p.style.cssText = 'font-size:12px;color:var(--gt)';
+    p.textContent = 'Todavía no autorizaste a ningún mentor.';
+    list.appendChild(p);
+  }
+  myMentors.forEach(email => {
+    const chip = document.createElement('span');
+    chip.className = 'mentor-stat';
+    chip.textContent = email + ' ';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.title = 'Quitar mentor';
+    x.textContent = '✕';
+    x.style.cssText = 'background:none;border:none;color:var(--red);cursor:pointer;font-size:11px';
+    x.addEventListener('click', () => removeMentor(email));
+    chip.appendChild(x);
+    list.appendChild(chip);
+  });
+  const me = (currentUser?.email || '').toLowerCase();
+  $('qfaMentorBtn').style.display = (myMentors.includes(QFA_MENTOR_EMAIL) || me === QFA_MENTOR_EMAIL) ? 'none' : '';
+  $('addMentorBtn').disabled = myMentors.length >= MAX_MENTORS;
+}
+
+async function addMentor(raw) {
+  if(!currentUser) return;
+  const email = String(raw || '').trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Email inválido','error'); return; }
+  if(email === (currentUser.email || '').toLowerCase()) { toast('No podés agregarte a vos mismo','error'); return; }
+  if(myMentors.includes(email)) { toast('Ese mentor ya está autorizado','error'); return; }
+  if(myMentors.length >= MAX_MENTORS) { toast(`Máximo ${MAX_MENTORS} mentores`,'error'); return; }
+  try {
+    await setDoc(doc(db,'users',currentUser.uid), { mentors: arrayUnion(email), updatedAt: new Date().toISOString() }, { merge: true });
+    myMentors.push(email);
+    renderMyMentors();
+    $('mentorEmail').value = '';
+    toast('Mentor autorizado ✅','success');
+  } catch(e) {
+    console.error(e);
+    toast('Error al autorizar','error');
+  }
+}
+
+async function removeMentor(email) {
+  if(!currentUser) return;
+  try {
+    await setDoc(doc(db,'users',currentUser.uid), { mentors: arrayRemove(email), updatedAt: new Date().toISOString() }, { merge: true });
+    myMentors = myMentors.filter(m => m !== email);
+    renderMyMentors();
+    toast('Mentor quitado');
+  } catch(e) {
+    console.error(e);
+    toast('Error al quitar mentor','error');
+  }
+}
+
+$('addMentorBtn').addEventListener('click', () => addMentor($('mentorEmail').value));
+$('mentorEmail').addEventListener('keydown', e => { if(e.key === 'Enter') addMentor($('mentorEmail').value); });
+$('qfaMentorBtn').addEventListener('click', () => addMentor(QFA_MENTOR_EMAIL));
 
 // ── UI EVENTS: TAGS ──
 // All tag clicks use event delegation from container
