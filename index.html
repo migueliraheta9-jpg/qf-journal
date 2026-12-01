@@ -358,6 +358,14 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--gd);min-h
           <button type="button" class="img-clear" data-key="entrada" title="Quitar imagen">✕</button>
         </div>
       </div>
+      <div class="field"><label>Captura Resultado final</label>
+        <div class="img-upload">
+          <input type="file" accept="image/*" data-key="cierre">
+          <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
+          <img id="prev-cierre" class="img-preview">
+          <button type="button" class="img-clear" data-key="cierre" title="Quitar imagen">✕</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -489,6 +497,7 @@ const TF_ORDER = [
   { key:'semanal',    label:'Semanal' },
   { key:'diario',     label:'Diario' },
   { key:'entrada',    label:'Entrada H1' },
+  { key:'cierre',     label:'Resultado final' },   // 'cierre', no 'resultado' (ese es win/loss/be del trade)
 ];
 const TF_KEYS = TF_ORDER.map(t => t.key);
 const IMG_MAX_W = 1600, IMG_MAX_CHARS = 900_000;   // tope del dataURL guardado (límite doc 1 MiB)
