@@ -108,8 +108,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .img-upload:hover{border-color:var(--accent);background:var(--surface-hover)}
 .img-upload input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .img-upload-label{font-size:12px;color:var(--text-muted);pointer-events:none}
-.img-preview{width:100%;max-height:120px;object-fit:cover;border-radius:6px;margin-top:8px;display:none}
-.img-clear{position:absolute;top:6px;right:6px;z-index:2;display:none;width:24px;height:24px;border:none;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:12px;line-height:1;cursor:pointer}
+.img-preview{display:block;width:100%;max-height:120px;object-fit:cover;border-radius:6px;margin-top:8px}
+.img-clear{position:absolute;top:6px;right:6px;z-index:2;display:block;width:24px;height:24px;border:none;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:12px;line-height:1;cursor:pointer}
 /* BTNS */
 .btn-row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .btn-primary{background:var(--accent);color:var(--on-accent);border:none;border-radius:7px;padding:10px 20px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;font-family:'DM Sans',sans-serif}
@@ -138,12 +138,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 /* MODAL */
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:200;display:none;align-items:center;justify-content:center;padding:16px}
 .modal-overlay.open{display:flex}
-.modal{background:var(--surface);border-radius:12px;padding:20px;max-width:640px;width:100%;max-height:90vh;overflow-y:auto}
+.modal{background:var(--surface);border-radius:12px;padding:20px;max-width:760px;width:100%;max-height:90vh;overflow-y:auto}
 .modal-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--divider)}
 .modal-title{font-size:14px;font-weight:700;color:var(--text-strong)}
 .modal-close{background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-muted);line-height:1}
-.modal-imgs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
-.modal-img{width:100%;height:100px;object-fit:cover;border-radius:6px;border:1px solid var(--border);cursor:zoom-in}
 /* LIGHTBOX */
 .lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:300;display:none;touch-action:none;user-select:none}
 .lb.open{display:block}
@@ -180,7 +178,6 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .mentor-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
 .mentor-stat{font-size:11px;color:var(--text-muted);background:var(--surface-2);padding:3px 10px;border-radius:8px;font-family:'DM Mono',monospace}
 /* MISC */
-.share-url{width:100%;padding:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;font-family:'DM Mono',monospace;font-size:11px;color:var(--text-strong);word-break:break-all;margin-bottom:10px}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);padding:12px 18px;border-radius:8px;font-size:12px;font-weight:600;z-index:999;opacity:0;pointer-events:none;transform:translateY(12px);transition:opacity .25s,transform .25s;box-shadow:0 4px 16px rgba(0,0,0,.5)}
 .toast.show{opacity:1;transform:translateY(0)}.toast.success{background:var(--gain);color:var(--on-accent);border-color:var(--gain)}.toast.error{background:var(--loss);color:var(--on-accent);border-color:var(--loss)}
 .spinner{width:24px;height:24px;border:3px solid var(--divider);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 10px}
@@ -212,20 +209,75 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .d-label--sec{margin-bottom:5px}.d-label--evid{margin-bottom:8px}
 .d-sec{margin-bottom:10px}.d-sec--lg{margin-bottom:14px}
 .d-strong{font-weight:700;color:var(--text-strong)}
-.d-text{font-size:12px;line-height:1.6}
+.d-text{font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .d-cf{font-size:12px;margin-bottom:3px}
 .d-actions{display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--divider)}
 .chips{display:flex;gap:5px;flex-wrap:wrap}
 .mono-sm{font-family:'DM Mono',monospace;font-size:11px}
 .note-sm{font-size:11px;color:var(--text-muted)}
-.thumb-label{font-size:9px;color:var(--text-muted);margin-bottom:3px;text-transform:uppercase}
+/* NUEVA OPERACIÓN: pasos + barra de guardado fija */
+.stepper{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:sticky;top:var(--hdr-h);z-index:5;background:var(--bg);padding:8px 0 12px}
+.step-tab{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 6px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text-muted);font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:border-color .2s,color .2s}
+.step-n{width:20px;height:20px;border-radius:50%;background:var(--surface-2);display:inline-flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:11px}
+.step-tab.active{border-color:var(--accent);color:var(--text)}
+.step-tab.active .step-n{background:var(--accent);color:var(--on-accent)}
+.step-tab.done .step-n{background:color-mix(in srgb,var(--accent) 25%,transparent);color:var(--accent)}
+.save-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;align-items:center;padding:16px 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 35%)}
+.save-bar .grow{flex:1}
+.btn-step{padding:8px 12px;font-size:16px;line-height:1}
+.save-bar button{white-space:nowrap}
+.save-bar #cancelBtn{padding:9px 12px}
+.btn-step:disabled{opacity:.35;cursor:default}
+@media(max-width:899px){.save-bar{bottom:var(--bnav-h);padding-bottom:22px}}
+/* EVIDENCIA: bloques filtro / inversión / resultado */
+.evid-group{margin-bottom:16px}
+.evid-title{font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.evid-grid{display:grid;gap:12px}
+.evid-grid--3{grid-template-columns:repeat(3,1fr)}
+.evid-grid--inv{grid-template-columns:1fr 2fr}
+.img-upload--lg{min-height:120px}.img-upload--lg .img-preview{max-height:260px}
+/* DETALLE: imagen grande + tira */
+.ev-main{margin:0;position:relative;background:#000;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.ev-main-img{display:block;width:100%;max-height:52vh;object-fit:contain;cursor:zoom-in}
+.ev-cap{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-radius:10px}
+.ev-strip{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px}
+.ev-thumb{flex:0 0 auto;width:96px;background:none;border:2px solid transparent;border-radius:7px;padding:0;cursor:pointer;color:var(--text-muted);font-family:'DM Sans',sans-serif;font-size:9px;font-weight:600;text-transform:uppercase}
+.ev-thumb img{display:block;width:100%;height:58px;object-fit:cover;border-radius:5px}
+.ev-thumb span{display:block;padding:3px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-thumb.active{border-color:var(--accent);color:var(--accent)}
+/* DASHBOARD: disciplina + errores */
+.dash-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.dash-2>.card{margin-bottom:0}
+.card-num--loss{background:color-mix(in srgb,var(--loss) 20%,transparent);color:var(--loss)}
+.disc-top{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.disc-val{font-family:'DM Mono',monospace;font-size:24px;font-weight:700}
+.bar-row{display:grid;grid-template-columns:minmax(0,1fr) 80px 48px;align-items:center;gap:10px;font-size:12px;margin-bottom:8px}
+.bar-row--err{grid-template-columns:minmax(0,1fr) 70px 72px}
+.bar-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-val{font-family:'DM Mono',monospace;font-size:11px;text-align:right;color:var(--text-muted)}
+progress.bar{-webkit-appearance:none;appearance:none;width:100%;height:6px;border:none;border-radius:3px;background:var(--surface-2);overflow:hidden;color:var(--accent)}
+progress.bar::-webkit-progress-bar{background:var(--surface-2);border-radius:3px}
+progress.bar::-webkit-progress-value{background:currentColor;border-radius:3px}
+progress.bar::-moz-progress-bar{background:currentColor;border-radius:3px}
+progress.bar.bar--gain{color:var(--gain)}progress.bar.bar--be{color:var(--be)}progress.bar.bar--loss{color:var(--loss)}
+/* MENTOR: tarjetas de alumnos */
+.student-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.student-card{text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;color:var(--text);font-family:'DM Sans',sans-serif;transition:border-color .2s}
+.student-card:hover{border-color:var(--accent)}
+.student-card.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.sc-name{font-size:13px;font-weight:700}
+.sc-email{font-size:11px;color:var(--text-muted);margin:2px 0 8px;overflow-wrap:anywhere}
+.sc-last{font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted)}
+.sc-last.ok{color:var(--gain)}.sc-last.warn{color:var(--mentor)}
 /* color de estado: van al final para ganarle al color base de cada componente */
 .txt-gain{color:var(--gain)}.txt-loss{color:var(--loss)}.txt-be{color:var(--be)}
 @media(max-width:600px){
   .stats-grid{grid-template-columns:1fr 1fr}
   .fg,.fg.t,.fg.q{grid-template-columns:1fr 1fr}
   .fg.s{grid-template-columns:1fr}
-  .modal-imgs{grid-template-columns:1fr 1fr}
+  .dash-2,.evid-grid--inv{grid-template-columns:1fr}
+  .evid-grid--3{grid-template-columns:1fr 1fr}
+  .step-tab{flex-direction:column;gap:3px;font-size:10px;padding:6px 4px}
 }
 </style>
 </head>
@@ -273,9 +325,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     <div class="stat-card"><div class="stat-label">Racha actual</div><div class="stat-val" id="sStreak">0</div><div class="stat-sub" id="sStreakT">—</div></div>
     <div class="stat-card"><div class="stat-label">Mejor día</div><div class="stat-val grn" id="sBestDay">$0</div></div>
     <div class="stat-card"><div class="stat-label">Peor día</div><div class="stat-val red" id="sWorstDay">$0</div></div>
-    <div class="stat-card"><div class="stat-label">Adherencia plan</div><div class="stat-val cel" id="sAdh">0%</div></div>
+    <div class="stat-card"><div class="stat-label">Adherencia plan</div><div class="stat-val cel" id="sAdh">—</div></div>
   </div>
   <div class="chart-wrap"><div class="chart-title">Curva de Equity</div><canvas id="equityChart" class="equity-canvas"></canvas></div>
+  <div class="dash-2"><div class="card" id="discCard"></div><div class="card" id="errCard"></div></div>
   <div class="stats-grid">
     <div class="stat-card"><div class="stat-label">Mejor setup</div><div class="stat-val stat-val--text" id="sBestSetup">—</div></div>
     <div class="stat-card"><div class="stat-label">Mejor KZ</div><div class="stat-val stat-val--text" id="sBestKZ">—</div></div>
@@ -287,7 +340,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 <!-- NUEVA OPERACIÓN -->
 <div id="tab-nueva" class="main" hidden>
   <div class="edit-banner" id="editBanner" hidden>✏️ Editando operación — los cambios reemplazarán los datos anteriores.</div>
-  <div class="card">
+  <div class="stepper" id="stepper">
+    <button type="button" class="step-tab active" data-step="1"><span class="step-n">1</span><span>Datos</span></button>
+    <button type="button" class="step-tab" data-step="2"><span class="step-n">2</span><span>Contexto</span></button>
+    <button type="button" class="step-tab" data-step="3"><span class="step-n">3</span><span>Plan y mente</span></button>
+    <button type="button" class="step-tab" data-step="4"><span class="step-n">4</span><span>Evidencia</span></button>
+  </div>
+  <div class="card step" data-step="1">
     <div class="card-hdr"><div class="card-num">1</div><div class="card-title">Datos de la operación</div></div>
     <div class="fg q">
       <div class="field"><label>Fecha</label><input type="date" id="f-fecha"></div>
@@ -309,7 +368,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     </div>
   </div>
 
-  <div class="card">
+  <div class="card step" data-step="2" hidden>
     <div class="card-hdr"><div class="card-num">2</div><div class="card-title">Contexto del análisis</div></div>
     <div class="fg t">
       <div class="field"><label>Temporalidad</label><select id="f-tf"><option value="">—</option><option>Mensual</option><option>Semanal</option><option>Diario</option><option>4H</option><option>1H</option></select></div>
@@ -339,8 +398,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-hdr"><div class="card-num">3</div><div class="card-title">Control del proceso</div></div>
+  <div class="card step" data-step="3" hidden>
+    <div class="card-hdr"><div class="card-num">3</div><div class="card-title">Plan y mente</div></div>
     <div class="field field--gap">
       <label>Estado emocional</label>
       <div class="tags-wrap" id="emo-tags">
@@ -382,70 +441,80 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     </div>
   </div>
 
-  <div class="card">
+  <div class="card step" data-step="4" hidden>
     <div class="card-hdr"><div class="card-num">4</div><div class="card-title">Evidencia visual</div></div>
     <p class="card-intro card-intro--sm">Imágenes comprimidas automáticamente antes de guardarse.</p>
-    <div class="fg t">
-      <div class="field"><label>Captura Trimestral</label>
+    <div class="evid-group"><div class="evid-title">Bloque filtro</div>
+    <div class="evid-grid evid-grid--3">
+      <div class="field"><label>Trimestral</label>
         <div class="img-upload">
           <input type="file" accept="image/*" data-key="trimestral">
           <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
-          <img id="prev-trimestral" class="img-preview">
-          <button type="button" class="img-clear" data-key="trimestral" title="Quitar imagen">✕</button>
+          <img id="prev-trimestral" class="img-preview" alt="" hidden>
+          <button type="button" class="img-clear" data-key="trimestral" title="Quitar imagen" hidden>✕</button>
         </div>
       </div>
-      <div class="field"><label>Captura Mensual</label>
+      <div class="field"><label>Mensual</label>
         <div class="img-upload">
           <input type="file" accept="image/*" data-key="mensual">
           <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
-          <img id="prev-mensual" class="img-preview">
-          <button type="button" class="img-clear" data-key="mensual" title="Quitar imagen">✕</button>
+          <img id="prev-mensual" class="img-preview" alt="" hidden>
+          <button type="button" class="img-clear" data-key="mensual" title="Quitar imagen" hidden>✕</button>
         </div>
       </div>
-      <div class="field"><label>Captura Semanal</label>
+      <div class="field"><label>Semanal</label>
         <div class="img-upload">
           <input type="file" accept="image/*" data-key="semanal">
           <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
-          <img id="prev-semanal" class="img-preview">
-          <button type="button" class="img-clear" data-key="semanal" title="Quitar imagen">✕</button>
+          <img id="prev-semanal" class="img-preview" alt="" hidden>
+          <button type="button" class="img-clear" data-key="semanal" title="Quitar imagen" hidden>✕</button>
         </div>
       </div>
-      <div class="field"><label>Captura Diario</label>
+    </div></div>
+    <div class="evid-group"><div class="evid-title">Bloque inversión</div>
+    <div class="evid-grid evid-grid--inv">
+      <div class="field"><label>Diario</label>
         <div class="img-upload">
           <input type="file" accept="image/*" data-key="diario">
           <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
-          <img id="prev-diario" class="img-preview">
-          <button type="button" class="img-clear" data-key="diario" title="Quitar imagen">✕</button>
+          <img id="prev-diario" class="img-preview" alt="" hidden>
+          <button type="button" class="img-clear" data-key="diario" title="Quitar imagen" hidden>✕</button>
         </div>
       </div>
-      <div class="field"><label>Captura Entrada H1</label>
-        <div class="img-upload">
+      <div class="field"><label>Entrada H1</label>
+        <div class="img-upload img-upload--lg">
           <input type="file" accept="image/*" data-key="entrada">
           <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
-          <img id="prev-entrada" class="img-preview">
-          <button type="button" class="img-clear" data-key="entrada" title="Quitar imagen">✕</button>
+          <img id="prev-entrada" class="img-preview" alt="" hidden>
+          <button type="button" class="img-clear" data-key="entrada" title="Quitar imagen" hidden>✕</button>
         </div>
       </div>
-      <div class="field"><label>Captura Resultado final</label>
+    </div></div>
+    <div class="evid-group"><div class="evid-title">Resultado</div>
+    <div class="evid-grid">
+      <div class="field"><label>Resultado final</label>
         <div class="img-upload">
           <input type="file" accept="image/*" data-key="cierre">
           <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
-          <img id="prev-cierre" class="img-preview">
-          <button type="button" class="img-clear" data-key="cierre" title="Quitar imagen">✕</button>
+          <img id="prev-cierre" class="img-preview" alt="" hidden>
+          <button type="button" class="img-clear" data-key="cierre" title="Quitar imagen" hidden>✕</button>
         </div>
       </div>
-    </div>
+    </div></div>
   </div>
 
-  <div class="card">
-    <div class="card-hdr"><div class="card-num">5</div><div class="card-title">Campos personalizados</div></div>
+  <div class="card step" data-step="2" hidden>
+    <div class="card-hdr"><div class="card-num">+</div><div class="card-title">Campos personalizados</div></div>
     <div id="custom-fields-list"></div>
     <button class="btn-secondary mt-8" id="addFieldBtn">+ Agregar campo</button>
   </div>
 
-  <div class="btn-row">
-    <button class="btn-primary" id="saveBtn">💾 Guardar operación</button>
-    <button class="btn-secondary" id="cancelBtn">🗑 Cancelar / Limpiar</button>
+  <div class="save-bar">
+    <button type="button" class="btn-secondary btn-step" id="stepPrev" title="Paso anterior">‹</button>
+    <button type="button" class="btn-secondary btn-step" id="stepNext" title="Paso siguiente">›</button>
+    <span class="grow"></span>
+    <button type="button" class="btn-secondary" id="cancelBtn">Cancelar</button>
+    <button type="button" class="btn-primary" id="saveBtn">💾 Guardar operación</button>
   </div>
 </div>
 
@@ -494,11 +563,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
   <div id="studentsSection" hidden>
     <div class="card">
       <div class="card-hdr"><div class="card-num card-num--mentor">A</div><div class="card-title">Mis alumnos</div></div>
-      <select class="filter-select" id="studentSelect"><option value="">Elegí un alumno…</option></select>
+      <div class="student-grid" id="studentCards"></div>
       <div class="mentor-stats" id="studentKpis"></div>
     </div>
     <div id="studentData" hidden>
       <div class="chart-wrap"><div class="chart-title">Curva de Equity del alumno</div><canvas id="studentChart" class="equity-canvas"></canvas></div>
+      <div class="dash-2"><div class="card" id="sDiscCard"></div><div class="card" id="sErrCard"></div></div>
       <div class="filter-bar">
         <input class="search-input" type="text" id="mSearchInput" placeholder="Buscar par, setup, notas...">
         <select class="filter-select" id="mFilterDir"><option value="">Dirección</option><option>Long</option><option>Short</option></select>
@@ -554,18 +624,19 @@ provider.setCustomParameters({ prompt: 'select_account' });   // siempre ofrecer
 let currentUser = null;
 let allTrades = [];
 let editingId = null;
+let tradesReady = Promise.resolve();   // se resuelve cuando allTrades está cargado
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 
 // ── TEMPORALIDADES / IMÁGENES ──
 // Orden único para formulario, detalle y lightbox. 'entrada' conserva la clave legacy.
 const TF_ORDER = [
-  { key:'trimestral', label:'Trimestral' },
-  { key:'mensual',    label:'Mensual' },
-  { key:'semanal',    label:'Semanal' },
-  { key:'diario',     label:'Diario' },
-  { key:'entrada',    label:'Entrada H1' },
-  { key:'cierre',     label:'Resultado final' },   // 'cierre', no 'resultado' (ese es win/loss/be del trade)
+  { key:'trimestral', label:'Trimestral',      group:'Filtro' },
+  { key:'mensual',    label:'Mensual',         group:'Filtro' },
+  { key:'semanal',    label:'Semanal',         group:'Filtro' },
+  { key:'diario',     label:'Diario',          group:'Inversión' },
+  { key:'entrada',    label:'Entrada H1',      group:'Inversión' },
+  { key:'cierre',     label:'Resultado final', group:'Resultado' },   // 'cierre', no 'resultado' (ese es win/loss/be del trade)
 ];
 const TF_KEYS = TF_ORDER.map(t => t.key);
 const IMG_MAX_W = 1600, IMG_MAX_CHARS = 900_000;   // tope del dataURL guardado (límite doc 1 MiB)
@@ -637,7 +708,26 @@ const clearFormFields = () => {
   imgDirty.clear();
   $('custom-fields-list').innerHTML = '';
   setDefaultDate();
+  goStep(1);
 };
+
+// ── PASOS DEL FORMULARIO (1 Datos · 2 Contexto · 3 Plan y mente · 4 Evidencia) ──
+let step = 1;
+const goStep = (n) => {
+  step = Math.min(4, Math.max(1, n));
+  document.querySelectorAll('#tab-nueva .step').forEach(el => { el.hidden = +el.dataset.step !== step; });
+  document.querySelectorAll('.step-tab').forEach(b => {
+    const k = +b.dataset.step;
+    b.classList.toggle('active', k === step);
+    b.classList.toggle('done', k < step);
+  });
+  $('stepPrev').disabled = step === 1;
+  $('stepNext').disabled = step === 4;
+  if (!$('tab-nueva').hidden) window.scrollTo(0, 0);
+};
+document.querySelectorAll('.step-tab').forEach(b => b.addEventListener('click', () => goStep(+b.dataset.step)));
+$('stepPrev').addEventListener('click', () => goStep(step - 1));
+$('stepNext').addEventListener('click', () => goStep(step + 1));
 
 const setDefaultDate = () => {
   const d = new Date();
@@ -675,10 +765,10 @@ const setSlot = (key, data, dirty = true) => {
   const prev = $(`prev-${key}`);
   if (prev) {
     if (data) prev.src = data; else prev.removeAttribute('src');
-    prev.style.display = data ? 'block' : 'none';
+    prev.hidden = !data;
   }
   const clr = document.querySelector(`.img-clear[data-key="${key}"]`);
-  if (clr) clr.style.display = data ? 'block' : 'none';
+  if (clr) clr.hidden = !data;
 };
 
 const handleSlotFile = async (key, file) => {
@@ -744,7 +834,7 @@ onAuthStateChanged(auth, user => {
       <div class="user-badge"><span class="user-name">${esc(user.displayName||user.email)}</span></div>
       <button class="btn-sm btn-logout" id="logoutBtn">Salir</button>`;
     $('logoutBtn').addEventListener('click', doLogout);
-    loadTrades();
+    tradesReady = loadTrades();
     setDefaultDate();
     initMentorship(user);
   } else {
@@ -781,7 +871,7 @@ async function loadTrades() {
 $('saveBtn').addEventListener('click', async () => {
   if(!currentUser) return;
   const par = $('f-par').value.trim();
-  if(!par) { toast('El par es obligatorio','error'); return; }
+  if(!par) { goStep(1); $('f-par').focus(); toast('El par es obligatorio','error'); return; }
 
   const adhKeys = ['kz','setup','size','sl'];
   const adherencia = {};
@@ -843,6 +933,11 @@ $('saveBtn').addEventListener('click', async () => {
       batch.update(tradeRef, upd);
     } else {
       batch.set(tradeRef, { ...trade, createdAt: trade.updatedAt });
+      // última vez que registró: la ve el mentor ("Sin registrar hace n días").
+      // displayName/email van siempre para que validUser pase aunque el perfil no exista todavía.
+      batch.set(doc(db,'users',currentUser.uid), {
+        displayName: currentUser.displayName || '', email: (currentUser.email || '').toLowerCase(),
+        lastTradeAt: trade.updatedAt, updatedAt: trade.updatedAt }, { merge: true });
     }
     imgDirty.forEach(k => {
       const ref = doc(tradeRef, 'imgs', k);
@@ -1013,7 +1108,7 @@ const openDetail = (id, { source = allTrades, readOnly = false } = {}) => {
     ${t.lecciones?`<div class="d-sec"><div class="d-label d-label--sec">Lecciones</div><p class="d-text">${esc(t.lecciones)}</p></div>`:''}
     ${(t.imgTfs||[]).length||(t.imgs&&Object.keys(t.imgs).length)?`
       <div class="d-sec--lg"><div class="d-label d-label--evid">Evidencia visual</div>
-      <div class="modal-imgs" id="detailImgs"><div class="note-sm">Cargando evidencia…</div></div></div>`:''}
+      <div id="detailImgs"><div class="note-sm">Cargando evidencia…</div></div></div>`:''}
     ${t.customFields&&typeof t.customFields==='object'&&Object.keys(t.customFields).length?`
       <div class="d-sec"><div class="d-label d-label--sec">Campos personalizados</div>
       ${Object.entries(t.customFields).map(([k,v])=>`<div class="d-cf"><strong>${esc(k)}:</strong> ${esc(v)}</div>`).join('')}</div>`:''}
@@ -1025,16 +1120,25 @@ const openDetail = (id, { source = allTrades, readOnly = false } = {}) => {
   const box = $('detailImgs');
   if(box) loadImgs(t).then(imgs => {
     if(!box.isConnected) return;                                   // se abrió otro detalle mientras cargaba
-    const items = TF_ORDER.filter(tf => isImgData(imgs[tf.key])).map(tf => ({ src: imgs[tf.key], label: tf.label }));
+    const items = TF_ORDER.filter(tf => isImgData(imgs[tf.key])).map(tf => ({ src: imgs[tf.key], label: `${tf.group} · ${tf.label}` }));
     if(!items.length) { box.innerHTML = '<div class="note-sm">Sin imágenes</div>'; return; }
-    box.innerHTML = items.map((it, i) => `
-      <div><div class="thumb-label">${it.label}</div>
-      <img class="modal-img" data-i="${i}"></div>`).join('');
-    box.querySelectorAll('.modal-img').forEach(img => {
-      const i = +img.dataset.i;
-      img.src = items[i].src;
-      img.addEventListener('click', () => openLightbox(items, i));
+    box.innerHTML = `<figure class="ev-main"><img class="ev-main-img" alt=""><figcaption class="ev-cap"></figcaption></figure>
+      ${items.length > 1 ? `<div class="ev-strip">${items.map((it, i) =>
+        `<button type="button" class="ev-thumb" data-i="${i}"><img alt=""><span>${esc(it.label)}</span></button>`).join('')}</div>` : ''}`;
+    let cur = 0;
+    const main = box.querySelector('.ev-main-img');
+    const show = i => {
+      cur = i;
+      main.src = items[i].src;
+      box.querySelector('.ev-cap').textContent = items[i].label;
+      box.querySelectorAll('.ev-thumb').forEach(b => b.classList.toggle('active', +b.dataset.i === i));
+    };
+    box.querySelectorAll('.ev-thumb').forEach(b => {
+      b.querySelector('img').src = items[+b.dataset.i].src;
+      b.addEventListener('click', () => show(+b.dataset.i));
     });
+    main.addEventListener('click', () => openLightbox(items, cur));
+    show(0);
   }).catch(e => {
     console.error(e);
     if(box.isConnected) box.innerHTML = '<div class="note-sm txt-loss">No se pudieron cargar las imágenes</div>';
@@ -1125,6 +1229,14 @@ document.addEventListener('keydown', e => {
 });
 
 // ── KPIs (puro: sirve para mi dashboard y para el alumno) ──
+// Preguntas de adherencia y la respuesta que cuenta como disciplinada (SL: "no lo moví" es lo correcto).
+const ADH_Q = [
+  { k:'kz',    label:'Entró en Killzone',        good:'si' },
+  { k:'setup', label:'Setup confirmado',         good:'si' },
+  { k:'size',  label:'Respetó el tamaño',        good:'si' },
+  { k:'sl',    label:'No movió el SL en contra', good:'no' },
+];
+const pctTxt = p => p == null ? '—' : p + '%';
 const n0 = v => Number.isFinite(Number(v)) ? Number(v) : 0;   // dato manipulado → 0, nunca concatena texto
 const computeKPIs = (trades) => {
   const total = trades.length;
@@ -1148,7 +1260,18 @@ const computeKPIs = (trades) => {
   const worstDay = dayVals.length ? Math.min(...dayVals) : null;
 
   const adhVals = trades.filter(t=>t.adhPct!=null).map(t=>n0(t.adhPct));
-  const adh = adhVals.length?Math.round(adhVals.reduce((a,b)=>a+b,0)/adhVals.length):0;
+  const adh = adhVals.length?Math.round(adhVals.reduce((a,b)=>a+b,0)/adhVals.length):null;   // null → "—"
+
+  const adhObj = t => (t.adherencia && typeof t.adherencia === 'object') ? t.adherencia : {};
+  const disc = ADH_Q.map(q => {
+    const ans = trades.map(t => adhObj(t)[q.k]).filter(v => v === 'si' || v === 'no');
+    return { label: q.label, pct: ans.length ? Math.round(ans.filter(v => v === q.good).length / ans.length * 100) : null };
+  });
+  const cleanPct = total ? Math.round(trades.filter(t => !arr(t.errores).length).length / total * 100) : null;
+  const ec = {};
+  trades.forEach(t => new Set(arr(t.errores).map(String)).forEach(e => { ec[e] = (ec[e] || 0) + 1; }));
+  const errTop = Object.entries(ec).sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([name, n]) => ({ name, n, pct: Math.round(n / total * 100) }));
 
   const sc={}, kzc={};
   trades.filter(t=>t.resultado==='win').forEach(t=>{
@@ -1163,11 +1286,34 @@ const computeKPIs = (trades) => {
   const longWR = longs.length?Math.round(longs.filter(t=>t.resultado==='win').length/longs.length*100):0;
   const shortWR = shorts.length?Math.round(shorts.filter(t=>t.resultado==='win').length/shorts.length*100):0;
 
-  return { total, wr, pnl, avgRR, streak, sType, bestDay, worstDay, adh,
+  return { total, wr, pnl, avgRR, streak, sType, bestDay, worstDay, adh, disc, cleanPct, errTop,
            bestSetup: bs?bs[0]:'—', bestKZ: bk?bk[0]:'—', longWR, shortWR };
 };
-const fmtBestDay  = v => v!=null ? '+'+v.toFixed(2)+'$' : '$0';
-const fmtWorstDay = v => v!=null ? v.toFixed(2)+'$' : '$0';
+const fmtBestDay  = v => v == null ? '—' : v > 0 ? fmtPnL(v) : 'sin días en ganancia';
+const fmtWorstDay = v => v == null ? '—' : v < 0 ? fmtPnL(v) : 'sin días en pérdida';
+// texto sin cifras (p. ej. "sin días en pérdida") va en cuerpo chico para no desbordar la tarjeta
+const setStat = (id, txt) => { const el = $(id); el.textContent = txt; el.classList.toggle('stat-val--text', !/\d/.test(txt) && txt !== '—'); };
+
+// ── DISCIPLINA + ERRORES FRECUENTES (dashboard propio y del alumno) ──
+const barCls = p => p == null ? '' : p >= 75 ? 'bar--gain' : p >= 50 ? 'bar--be' : 'bar--loss';
+function renderDiscipline(k, discEl, errEl) {
+  discEl.innerHTML = `
+    <div class="card-hdr"><div class="card-num">✓</div><div class="card-title">Disciplina</div></div>
+    <div class="disc-top">
+      <div><div class="disc-val ${barCls(k.adh).replace('bar--', 'txt-')}">${pctTxt(k.adh)}</div><div class="stat-sub">adherencia al plan</div></div>
+      <div><div class="disc-val">${pctTxt(k.cleanPct)}</div><div class="stat-sub">operaciones sin errores</div></div>
+    </div>
+    ${k.disc.map(q => `<div class="bar-row"><span class="bar-lbl">${esc(q.label)}</span>
+      <progress class="bar ${barCls(q.pct)}" max="100" value="${q.pct ?? 0}"></progress>
+      <span class="bar-val">${pctTxt(q.pct)}</span></div>`).join('')}`;
+  const max = k.errTop[0]?.n || 1;
+  errEl.innerHTML = `
+    <div class="card-hdr"><div class="card-num card-num--loss">!</div><div class="card-title">Errores que más se repiten</div></div>
+    ${k.errTop.length ? k.errTop.map(e => `<div class="bar-row bar-row--err"><span class="bar-lbl" title="${esc(e.name)}">${esc(e.name)}</span>
+      <progress class="bar bar--loss" max="${max}" value="${e.n}"></progress>
+      <span class="bar-val">${e.n}× · ${e.pct}%</span></div>`).join('')
+      : '<p class="empty-note">Sin errores registrados.</p>'}`;
+}
 
 // ── DASHBOARD ──
 function updateDashboard() {
@@ -1181,9 +1327,10 @@ function updateDashboard() {
   $('sStreak').textContent = k.streak;
   $('sStreak').className = 'stat-val '+(k.sType==='win'?'grn':k.sType==='loss'?'red':'');
   $('sStreakT').textContent = k.sType==='win'?'Ganadora':k.sType==='loss'?'Perdedora':'—';
-  $('sBestDay').textContent = fmtBestDay(k.bestDay);
-  $('sWorstDay').textContent = fmtWorstDay(k.worstDay);
-  $('sAdh').textContent = k.adh+'%';
+  setStat('sBestDay', fmtBestDay(k.bestDay));
+  setStat('sWorstDay', fmtWorstDay(k.worstDay));
+  $('sAdh').textContent = pctTxt(k.adh);
+  renderDiscipline(k, $('discCard'), $('errCard'));
   $('sBestSetup').textContent = k.bestSetup;
   $('sBestKZ').textContent = k.bestKZ;
   $('sLongWR').textContent = k.longWR+'%';
@@ -1304,13 +1451,24 @@ async function initMentorship(user) {
   try {
     // merge: crea/actualiza el perfil sin tocar 'mentors'
     await setDoc(ref, { displayName: user.displayName || '', email, updatedAt: new Date().toISOString() }, { merge: true });
-    myMentors = arr((await getDoc(ref)).data()?.mentors);
+    const profile = (await getDoc(ref)).data() || {};
+    myMentors = arr(profile.mentors);
     renderMyMentors();
+    if(!profile.lastTradeAt) backfillLastTradeAt(ref);
   } catch(e) {
     console.error(e);
     toast('Error al cargar tus mentores','error');
   }
   if(user.emailVerified && email) loadStudents(email);            // lado mentor (3c)
+}
+
+// Perfiles anteriores a lastTradeAt: se completa una vez con el último createdAt propio.
+async function backfillLastTradeAt(ref) {
+  await tradesReady;
+  if(currentUser?.uid !== ref.id) return;
+  const last = allTrades.map(t => String(t.createdAt || t.updatedAt || '')).filter(Boolean).sort().pop();
+  if(!last) return;
+  try { await setDoc(ref, { lastTradeAt: last }, { merge: true }); } catch(e) { console.error(e); }
 }
 
 function renderMyMentors() {
@@ -1384,21 +1542,45 @@ async function loadStudents(email) {
   try {
     const snap = await getDocs(query(collection(db,'users'), where('mentors','array-contains', email)));
     students = snap.docs.filter(d => d.id !== currentUser?.uid)
-      .map(d => ({ uid: d.id, name: String(d.data().displayName || ''), email: String(d.data().email || '') }))
+      .map(d => ({ uid: d.id, name: String(d.data().displayName || ''), email: String(d.data().email || ''),
+                   last: String(d.data().lastTradeAt || '') }))
       .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
-    const sel = $('studentSelect');
-    sel.length = 1;                                                  // deja solo "Elegí un alumno…"
-    students.forEach(s => {
-      const o = document.createElement('option');
-      o.value = s.uid;
-      o.textContent = s.name ? `${s.name} — ${s.email}` : s.email;    // textContent: sin inyección
-      sel.appendChild(o);
-    });
+    renderStudentCards();
     $('studentsSection').hidden = !students.length;
   } catch(e) {
     console.error(e);
     toast('Error al cargar tus alumnos','error');
   }
+}
+
+// Días calendario desde el último registro (null si no hay fecha válida)
+const daysSince = iso => {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return null;
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  return Math.max(0, Math.round((day(new Date()) - day(d)) / 86400000));
+};
+function renderStudentCards() {
+  const box = $('studentCards');
+  box.textContent = '';
+  students.forEach(s => {
+    const n = daysSince(s.last);
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'student-card' + (s.uid === studentUid ? ' active' : '');
+    const name = document.createElement('div'); name.className = 'sc-name'; name.textContent = s.name || s.email;
+    const mail = document.createElement('div'); mail.className = 'sc-email'; mail.textContent = s.name ? s.email : '';
+    const last = document.createElement('div');
+    last.className = 'sc-last ' + (n == null || n >= 3 ? 'warn' : n === 0 ? 'ok' : '');
+    last.textContent = n == null ? 'Sin registros todavía' : n === 0 ? 'Registró hoy' : `Sin registrar hace ${n} día${n === 1 ? '' : 's'}`;
+    card.append(name, mail, last);                                   // textContent: sin inyección
+    card.addEventListener('click', () => {
+      [STUDENT_FILTERS.q, STUDENT_FILTERS.dir, STUDENT_FILTERS.res, STUDENT_FILTERS.kz].forEach(id => $(id).value = '');
+      box.querySelectorAll('.student-card').forEach(c => c.classList.toggle('active', c === card));
+      loadStudentTrades(s.uid);
+    });
+    box.appendChild(card);
+  });
 }
 
 async function loadStudentTrades(uid) {
@@ -1412,7 +1594,9 @@ async function loadStudentTrades(uid) {
     if(studentUid !== uid) return;                                   // cambió de alumno mientras cargaba
     studentTrades = snap.docs.map(d => ({ id: d.id, ...d.data() }))
       .sort((a,b) => (String(b.fecha||'')+String(b.hora||'')).localeCompare(String(a.fecha||'')+String(a.hora||'')));
-    renderStudentKPIs(computeKPIs(studentTrades));
+    const k = computeKPIs(studentTrades);
+    renderStudentKPIs(k);
+    renderDiscipline(k, $('sDiscCard'), $('sErrCard'));
     $('studentData').hidden = false;
     drawChart($('studentChart'), studentTrades);                     // después de mostrar: el canvas necesita ancho
     applyStudentFilter();
@@ -1424,7 +1608,7 @@ async function loadStudentTrades(uid) {
 
 function renderStudentKPIs(k) {
   const chips = [
-    `${k.total} operaciones`, `WR ${k.wr}%`, `PnL ${fmtPnL(k.pnl)}`, `R:R prom ${k.avgRR}`, `Plan ${k.adh}%`,
+    `${k.total} operaciones`, `WR ${k.wr}%`, `PnL ${fmtPnL(k.pnl)}`, `R:R prom ${k.avgRR}`, `Plan ${pctTxt(k.adh)}`,
     `Racha ${k.streak} ${k.sType==='win'?'ganadora':k.sType==='loss'?'perdedora':''}`.trim(),
     `Mejor día ${fmtBestDay(k.bestDay)}`, `Peor día ${fmtWorstDay(k.worstDay)}`,
     `Mejor setup ${k.bestSetup}`, `Mejor KZ ${k.bestKZ}`, `WR Long ${k.longWR}%`, `WR Short ${k.shortWR}%`,
@@ -1435,14 +1619,10 @@ function renderStudentKPIs(k) {
 const applyStudentFilter = () => renderTrades(filterTrades(studentTrades, readFilters(STUDENT_FILTERS)),
   { el: $('studentList'), source: studentTrades, readOnly: true });
 wireFilters(STUDENT_FILTERS, applyStudentFilter);
-$('studentSelect').addEventListener('change', e => {
-  [STUDENT_FILTERS.q, STUDENT_FILTERS.dir, STUDENT_FILTERS.res, STUDENT_FILTERS.kz].forEach(id => $(id).value = '');
-  loadStudentTrades(e.target.value);
-});
 
 function resetStudents() {
   students = []; studentTrades = []; studentUid = null;
-  $('studentSelect').length = 1;
+  $('studentCards').textContent = '';
   $('studentKpis').textContent = '';
   $('studentList').textContent = '';
   $('studentData').hidden = true;
@@ -1505,6 +1685,7 @@ document.addEventListener('paste', e => {
   const key = slot ? slot.querySelector('input[type=file]').dataset.key : TF_KEYS.find(k => !imgStore[k]);
   e.preventDefault();
   if(!key) { toast('Todas las casillas tienen imagen; quitá una o pegá sobre la que querés reemplazar','error'); return; }
+  goStep(4);
   handleSlotFile(key, item.getAsFile());
 });
 
