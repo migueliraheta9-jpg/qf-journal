@@ -414,6 +414,25 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--gd);min-h
       <button class="btn-share" id="qfaMentorBtn">⭐ Autorizar a mi mentor QFA</button>
     </div>
   </div>
+  <!-- Lado mentor: visible solo si algún alumno me autorizó -->
+  <div id="studentsSection" style="display:none">
+    <div class="card">
+      <div class="card-hdr"><div class="card-num" style="background:var(--ora)">A</div><div class="card-title">Mis alumnos</div></div>
+      <select class="filter-select" id="studentSelect"><option value="">Elegí un alumno…</option></select>
+      <div class="mentor-stats" id="studentKpis"></div>
+    </div>
+    <div id="studentData" style="display:none">
+      <div class="chart-wrap"><div class="chart-title">Curva de Equity del alumno</div><canvas id="studentChart" style="width:100%;height:160px"></canvas></div>
+      <div class="filter-bar">
+        <input class="search-input" type="text" id="mSearchInput" placeholder="Buscar par, setup, notas...">
+        <select class="filter-select" id="mFilterDir"><option value="">Dirección</option><option>Long</option><option>Short</option></select>
+        <select class="filter-select" id="mFilterRes"><option value="">Resultado</option><option value="win">Win</option><option value="loss">Loss</option><option value="be">Break Even</option></select>
+        <select class="filter-select" id="mFilterKZ"><option value="">Killzone</option><option>Asia</option><option>Londres</option><option>Nueva York</option></select>
+        <button class="btn-secondary" id="mResetFilterBtn" style="padding:6px 12px;font-size:11px">🔄 Reset</button>
+      </div>
+      <div class="trade-list" id="studentList"></div>
+    </div>
+  </div>
 </div>
 
 </div><!-- end appContent -->
@@ -654,6 +673,8 @@ onAuthStateChanged(auth, user => {
   } else {
     myMentors = [];
     renderMyMentors();
+    resetStudents();
+    closeModal();                                                    // no dejar abierto un detalle (propio o de alumno)
     $('loginScreen').style.display = 'flex';
     $('mainNav').style.display = 'none';
     $('appContent').style.display = 'none';
@@ -844,8 +865,9 @@ const editTrade = (id) => {
 };
 
 // ── RENDER TRADES ──
-const renderTrades = (trades) => {
-  const list = $('tradeList');
+// el: contenedor; source: lista donde openDetail busca el trade; readOnly: detalle sin Editar/Eliminar (mentor)
+const renderTrades = (trades, { el = $('tradeList'), source = allTrades, readOnly = false } = {}) => {
+  const list = el;
   if(!trades.length) {
     list.innerHTML = '<div class="empty"><div class="empty-icon">📋</div>No hay operaciones que coincidan.</div>';
     return;
@@ -868,34 +890,30 @@ const renderTrades = (trades) => {
       </div>
     </div>`).join('');
 
-  list.querySelectorAll('.trade-item').forEach(el => {
-    el.addEventListener('click', () => openDetail(el.dataset.id));
+  list.querySelectorAll('.trade-item').forEach(item => {
+    item.addEventListener('click', () => openDetail(item.dataset.id, { source, readOnly }));
   });
 };
 
-// ── FILTER ──
-const applyFilter = () => {
-  const q = $('searchInput').value.toLowerCase();
-  const dir = $('filterDir').value;
-  const res = $('filterRes').value;
-  const kz = $('filterKZ').value;
-  renderTrades(allTrades.filter(t => {
-    const matchQ = !q || ((t.par||'')+' '+(t.notas||'')+' '+(t.setups||[]).join(' ')).toLowerCase().includes(q);
-    return matchQ && (!dir||t.direccion===dir) && (!res||t.resultado===res) && (!kz||t.kz===kz);
-  }));
-};
-$('searchInput').addEventListener('input', applyFilter);
-$('filterDir').addEventListener('change', applyFilter);
-$('filterRes').addEventListener('change', applyFilter);
-$('filterKZ').addEventListener('change', applyFilter);
-$('resetFilterBtn').addEventListener('click', () => {
-  ['searchInput','filterDir','filterRes','filterKZ'].forEach(id => $(id).value='');
-  renderTrades(allTrades);
+// ── FILTER (compartido: mi historial y el del alumno) ──
+const filterTrades = (trades, { q, dir, res, kz }) => trades.filter(t => {
+  const hay = (String(t.par||'')+' '+String(t.notas||'')+' '+arr(t.setups).join(' ')).toLowerCase();
+  return (!q || hay.includes(q)) && (!dir||t.direccion===dir) && (!res||t.resultado===res) && (!kz||t.kz===kz);
 });
+const readFilters = (ids) => ({ q: $(ids.q).value.toLowerCase(), dir: $(ids.dir).value, res: $(ids.res).value, kz: $(ids.kz).value });
+const wireFilters = (ids, apply) => {
+  $(ids.q).addEventListener('input', apply);
+  [ids.dir, ids.res, ids.kz].forEach(id => $(id).addEventListener('change', apply));
+  $(ids.reset).addEventListener('click', () => { [ids.q, ids.dir, ids.res, ids.kz].forEach(id => $(id).value = ''); apply(); });
+};
+const MY_FILTERS      = { q:'searchInput',  dir:'filterDir',  res:'filterRes',  kz:'filterKZ',  reset:'resetFilterBtn' };
+const STUDENT_FILTERS = { q:'mSearchInput', dir:'mFilterDir', res:'mFilterRes', kz:'mFilterKZ', reset:'mResetFilterBtn' };
+const applyFilter = () => renderTrades(filterTrades(allTrades, readFilters(MY_FILTERS)));
+wireFilters(MY_FILTERS, applyFilter);
 
 // ── DETAIL MODAL ──
-const openDetail = (id) => {
-  const t = allTrades.find(x=>x.id===id);
+const openDetail = (id, { source = allTrades, readOnly = false } = {}) => {
+  const t = source.find(x=>x.id===id);
   if(!t) return;
   $('modalTitle').textContent = `${t.par||'—'} — ${t.fecha||''}`;
   $('modalBody').innerHTML = `
@@ -922,10 +940,10 @@ const openDetail = (id) => {
     ${t.customFields&&typeof t.customFields==='object'&&Object.keys(t.customFields).length?`
       <div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Campos personalizados</div>
       ${Object.entries(t.customFields).map(([k,v])=>`<div style="font-size:12px;margin-bottom:3px"><strong>${esc(k)}:</strong> ${esc(v)}</div>`).join('')}</div>`:''}
-    <div style="display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--gl)">
+    ${readOnly ? '' : `<div style="display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--gl)">
       <button class="btn-edit" data-edit="${esc(t.id)}">✏️ Editar</button>
       <button class="btn-danger" data-delete="${esc(t.id)}">🗑 Eliminar</button>
-    </div>`;
+    </div>`}`;
 
   const box = $('detailImgs');
   if(box) loadImgs(t).then(imgs => {
@@ -1029,62 +1047,75 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') lbStep(1);
 });
 
-// ── DASHBOARD ──
-function updateDashboard() {
-  const total = allTrades.length;
-  const wins = allTrades.filter(t=>t.resultado==='win').length;
-  const pnl = allTrades.reduce((s,t)=>s+(t.pnl||0),0);
-  const rrs = allTrades.filter(t=>t.rr).map(t=>t.rr);
+// ── KPIs (puro: sirve para mi dashboard y para el alumno) ──
+const n0 = v => Number.isFinite(Number(v)) ? Number(v) : 0;   // dato manipulado → 0, nunca concatena texto
+const computeKPIs = (trades) => {
+  const total = trades.length;
+  const wins = trades.filter(t=>t.resultado==='win').length;
+  const pnl = trades.reduce((s,t)=>s+n0(t.pnl),0);
+  const rrs = trades.map(t=>n0(t.rr)).filter(v=>v);
   const wr = total>0?Math.round(wins/total*100):0;
   const avgRR = rrs.length?+(rrs.reduce((a,b)=>a+b,0)/rrs.length).toFixed(2):0;
 
-  $('sTotal').textContent = total;
-  $('sWR').textContent = wr+'%';
-  const pEl = $('sPnL');
-  pEl.textContent = fmtPnL(pnl);
-  pEl.className = 'stat-val '+(pnl>=0?'grn':'red');
-  $('sRR').textContent = avgRR;
-
   let streak=0, sType='';
-  for(const t of allTrades){
+  for(const t of trades){
     if(!sType && (t.resultado==='win'||t.resultado==='loss')){sType=t.resultado;streak=1;}
     else if(t.resultado===sType) streak++;
     else break;
   }
-  $('sStreak').textContent = streak;
-  $('sStreak').className = 'stat-val '+(sType==='win'?'grn':sType==='loss'?'red':'');
-  $('sStreakT').textContent = sType==='win'?'Ganadora':sType==='loss'?'Perdedora':'—';
 
   const byDay = {};
-  allTrades.forEach(t=>{ if(t.fecha&&t.pnl!=null) byDay[t.fecha]=(byDay[t.fecha]||0)+t.pnl; });
+  trades.forEach(t=>{ if(t.fecha&&t.pnl!=null) byDay[t.fecha]=(byDay[t.fecha]||0)+n0(t.pnl); });
   const dayVals = Object.values(byDay);
-  $('sBestDay').textContent = dayVals.length?'+'+Math.max(...dayVals).toFixed(2)+'$':'$0';
-  $('sWorstDay').textContent = dayVals.length?Math.min(...dayVals).toFixed(2)+'$':'$0';
+  const bestDay = dayVals.length ? Math.max(...dayVals) : null;
+  const worstDay = dayVals.length ? Math.min(...dayVals) : null;
 
-  const adhVals = allTrades.filter(t=>t.adhPct!=null).map(t=>t.adhPct);
-  $('sAdh').textContent = (adhVals.length?Math.round(adhVals.reduce((a,b)=>a+b,0)/adhVals.length):0)+'%';
+  const adhVals = trades.filter(t=>t.adhPct!=null).map(t=>n0(t.adhPct));
+  const adh = adhVals.length?Math.round(adhVals.reduce((a,b)=>a+b,0)/adhVals.length):0;
 
   const sc={}, kzc={};
-  allTrades.filter(t=>t.resultado==='win').forEach(t=>{
-    (t.setups||[]).forEach(s=>{ sc[s]=(sc[s]||0)+1; });
+  trades.filter(t=>t.resultado==='win').forEach(t=>{
+    arr(t.setups).forEach(s=>{ sc[s]=(sc[s]||0)+1; });
     if(t.kz) kzc[t.kz]=(kzc[t.kz]||0)+1;
   });
   const bs = Object.entries(sc).sort((a,b)=>b[1]-a[1])[0];
   const bk = Object.entries(kzc).sort((a,b)=>b[1]-a[1])[0];
-  $('sBestSetup').textContent = bs?bs[0]:'—';
-  $('sBestKZ').textContent = bk?bk[0]:'—';
 
-  const longs = allTrades.filter(t=>t.direccion==='Long');
-  const shorts = allTrades.filter(t=>t.direccion==='Short');
-  $('sLongWR').textContent = (longs.length?Math.round(longs.filter(t=>t.resultado==='win').length/longs.length*100):0)+'%';
-  $('sShortWR').textContent = (shorts.length?Math.round(shorts.filter(t=>t.resultado==='win').length/shorts.length*100):0)+'%';
+  const longs = trades.filter(t=>t.direccion==='Long');
+  const shorts = trades.filter(t=>t.direccion==='Short');
+  const longWR = longs.length?Math.round(longs.filter(t=>t.resultado==='win').length/longs.length*100):0;
+  const shortWR = shorts.length?Math.round(shorts.filter(t=>t.resultado==='win').length/shorts.length*100):0;
 
+  return { total, wr, pnl, avgRR, streak, sType, bestDay, worstDay, adh,
+           bestSetup: bs?bs[0]:'—', bestKZ: bk?bk[0]:'—', longWR, shortWR };
+};
+const fmtBestDay  = v => v!=null ? '+'+v.toFixed(2)+'$' : '$0';
+const fmtWorstDay = v => v!=null ? v.toFixed(2)+'$' : '$0';
+
+// ── DASHBOARD ──
+function updateDashboard() {
+  const k = computeKPIs(allTrades);
+  $('sTotal').textContent = k.total;
+  $('sWR').textContent = k.wr+'%';
+  const pEl = $('sPnL');
+  pEl.textContent = fmtPnL(k.pnl);
+  pEl.className = 'stat-val '+(k.pnl>=0?'grn':'red');
+  $('sRR').textContent = k.avgRR;
+  $('sStreak').textContent = k.streak;
+  $('sStreak').className = 'stat-val '+(k.sType==='win'?'grn':k.sType==='loss'?'red':'');
+  $('sStreakT').textContent = k.sType==='win'?'Ganadora':k.sType==='loss'?'Perdedora':'—';
+  $('sBestDay').textContent = fmtBestDay(k.bestDay);
+  $('sWorstDay').textContent = fmtWorstDay(k.worstDay);
+  $('sAdh').textContent = k.adh+'%';
+  $('sBestSetup').textContent = k.bestSetup;
+  $('sBestKZ').textContent = k.bestKZ;
+  $('sLongWR').textContent = k.longWR+'%';
+  $('sShortWR').textContent = k.shortWR+'%';
   drawChart();
 }
 
-// ── EQUITY CHART ──
-function drawChart() {
-  const canvas = $('equityChart');
+// ── EQUITY CHART (parametrizada: mi dashboard por defecto, o el canvas/lista del alumno) ──
+function drawChart(canvas = $('equityChart'), trades = allTrades) {
   if(!canvas) return;
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio||1;
@@ -1093,14 +1124,14 @@ function drawChart() {
   ctx.scale(dpr, dpr);
   const W = canvas.offsetWidth, H = 160, pad = 20;
   ctx.clearRect(0,0,W,H);
-  const sorted = [...allTrades].reverse();
+  const sorted = [...trades].reverse();
   if(sorted.length < 2) {
     ctx.fillStyle='#64748B';ctx.font='12px DM Sans';ctx.textAlign='center';
     ctx.fillText('Agrega al menos 2 operaciones para ver la curva',W/2,H/2);
     return;
   }
   let eq=0;
-  const pts=[0,...sorted.map(t=>{eq+=(t.pnl||0);return eq;})];
+  const pts=[0,...sorted.map(t=>{eq+=n0(t.pnl);return eq;})];
   const minV=Math.min(...pts),maxV=Math.max(...pts),range=maxV-minV||1;
   const gx=i=>pad+(i/(pts.length-1))*(W-pad*2);
   const gy=v=>pad+(1-(v-minV)/range)*(H-pad*2);
@@ -1197,6 +1228,7 @@ async function initMentorship(user) {
     console.error(e);
     toast('Error al cargar tus mentores','error');
   }
+  if(user.emailVerified && email) loadStudents(email);            // lado mentor (3c)
 }
 
 function renderMyMentors() {
@@ -1261,6 +1293,79 @@ async function removeMentor(email) {
 $('addMentorBtn').addEventListener('click', () => addMentor($('mentorEmail').value));
 $('mentorEmail').addEventListener('keydown', e => { if(e.key === 'Enter') addMentor($('mentorEmail').value); });
 $('qfaMentorBtn').addEventListener('click', () => addMentor(QFA_MENTOR_EMAIL));
+
+// ── MENTORÍA: lado mentor (alumnos que me autorizaron), SOLO LECTURA ──
+// Los trades del alumno viven solo en studentTrades: nunca tocan allTrades ni syncTagCatalog.
+let students = [], studentTrades = [], studentUid = null;
+
+async function loadStudents(email) {
+  try {
+    const snap = await getDocs(query(collection(db,'users'), where('mentors','array-contains', email)));
+    students = snap.docs.filter(d => d.id !== currentUser?.uid)
+      .map(d => ({ uid: d.id, name: String(d.data().displayName || ''), email: String(d.data().email || '') }))
+      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+    const sel = $('studentSelect');
+    sel.length = 1;                                                  // deja solo "Elegí un alumno…"
+    students.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.uid;
+      o.textContent = s.name ? `${s.name} — ${s.email}` : s.email;    // textContent: sin inyección
+      sel.appendChild(o);
+    });
+    $('studentsSection').style.display = students.length ? 'block' : 'none';
+  } catch(e) {
+    console.error(e);
+    toast('Error al cargar tus alumnos','error');
+  }
+}
+
+async function loadStudentTrades(uid) {
+  studentUid = uid;
+  studentTrades = [];
+  $('studentKpis').textContent = '';
+  if(!uid) { $('studentData').style.display = 'none'; return; }
+  $('studentKpis').textContent = 'Cargando…';
+  try {
+    const snap = await getDocs(query(collection(db,'trades'), where('uid','==',uid)));   // regla evaluable
+    if(studentUid !== uid) return;                                   // cambió de alumno mientras cargaba
+    studentTrades = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a,b) => (String(b.fecha||'')+String(b.hora||'')).localeCompare(String(a.fecha||'')+String(a.hora||'')));
+    renderStudentKPIs(computeKPIs(studentTrades));
+    $('studentData').style.display = 'block';
+    drawChart($('studentChart'), studentTrades);                     // después de mostrar: el canvas necesita ancho
+    applyStudentFilter();
+  } catch(e) {
+    console.error(e);
+    if(studentUid === uid) { $('studentKpis').textContent = ''; toast('Error al cargar las operaciones del alumno','error'); }
+  }
+}
+
+function renderStudentKPIs(k) {
+  const chips = [
+    `${k.total} operaciones`, `WR ${k.wr}%`, `PnL ${fmtPnL(k.pnl)}`, `R:R prom ${k.avgRR}`, `Plan ${k.adh}%`,
+    `Racha ${k.streak} ${k.sType==='win'?'ganadora':k.sType==='loss'?'perdedora':''}`.trim(),
+    `Mejor día ${fmtBestDay(k.bestDay)}`, `Peor día ${fmtWorstDay(k.worstDay)}`,
+    `Mejor setup ${k.bestSetup}`, `Mejor KZ ${k.bestKZ}`, `WR Long ${k.longWR}%`, `WR Short ${k.shortWR}%`,
+  ];
+  $('studentKpis').innerHTML = chips.map(c => `<span class="mentor-stat">${esc(c)}</span>`).join('');
+}
+
+const applyStudentFilter = () => renderTrades(filterTrades(studentTrades, readFilters(STUDENT_FILTERS)),
+  { el: $('studentList'), source: studentTrades, readOnly: true });
+wireFilters(STUDENT_FILTERS, applyStudentFilter);
+$('studentSelect').addEventListener('change', e => {
+  [STUDENT_FILTERS.q, STUDENT_FILTERS.dir, STUDENT_FILTERS.res, STUDENT_FILTERS.kz].forEach(id => $(id).value = '');
+  loadStudentTrades(e.target.value);
+});
+
+function resetStudents() {
+  students = []; studentTrades = []; studentUid = null;
+  $('studentSelect').length = 1;
+  $('studentKpis').textContent = '';
+  $('studentList').textContent = '';
+  $('studentData').style.display = 'none';
+  $('studentsSection').style.display = 'none';
+}
 
 // ── UI EVENTS: TAGS ──
 // All tag clicks use event delegation from container
