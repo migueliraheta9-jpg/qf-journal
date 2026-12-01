@@ -663,6 +663,23 @@ const resCls = v => ['win','loss','be'].includes(v) ? v : '';       // whitelist
 const num = v => (v == null || v === '' || !Number.isFinite(Number(v))) ? '—' : String(Number(v));
 const isImgData = v => typeof v === 'string' && v.startsWith('data:image/');   // sin URLs externas
 
+// ── ADHERENCIA AL PLAN ──
+// Preguntas y la respuesta que cumple el plan (SL: "no lo moví" es lo correcto).
+const ADH_Q = [
+  { k:'kz',    label:'Entró en Killzone',        good:'si' },
+  { k:'setup', label:'Setup confirmado',         good:'si' },
+  { k:'size',  label:'Respetó el tamaño',        good:'si' },
+  { k:'sl',    label:'No movió el SL en contra', good:'no' },
+];
+// Única fuente del % de adherencia (lista, detalle, dashboard, Disciplina, alumno).
+// Se calcula desde t.adherencia; el adhPct guardado solo se usa si el trade no trae respuestas.
+const adhPctOf = t => {
+  const a = t && t.adherencia && typeof t.adherencia === 'object' ? t.adherencia : null;
+  const ans = a ? ADH_Q.filter(q => a[q.k] === 'si' || a[q.k] === 'no') : [];
+  if (ans.length) return Math.round(ans.filter(q => a[q.k] === q.good).length / ans.length * 100);
+  return t?.adhPct != null && Number.isFinite(Number(t.adhPct)) ? Number(t.adhPct) : null;
+};
+
 const getActiveTags = (containerId) =>
   Array.from(document.querySelectorAll(`#${containerId} .tag.active`)).map(t => t.textContent.trim());
 
@@ -873,12 +890,9 @@ $('saveBtn').addEventListener('click', async () => {
   const par = $('f-par').value.trim();
   if(!par) { goStep(1); $('f-par').focus(); toast('El par es obligatorio','error'); return; }
 
-  const adhKeys = ['kz','setup','size','sl'];
   const adherencia = {};
-  adhKeys.forEach(k => { adherencia[k] = getAdhVal(`adh-${k}`); });
-  const answered = Object.values(adherencia).filter(v=>v!==null).length;
-  const yes = Object.values(adherencia).filter(v=>v==='si').length;
-  const adhPct = answered > 0 ? Math.round(yes/answered*100) : null;
+  ADH_Q.forEach(q => { adherencia[q.k] = getAdhVal(`adh-${q.k}`); });
+  const adhPct = adhPctOf({ adherencia });                          // se guarda ya corregido
 
   // Imágenes: van a trades/{id}/imgs/{tf}. El trade NO lleva la clave imgs (borraría el legacy en un update).
   const orig = editingId ? allTrades.find(x => x.id === editingId) : null;
@@ -1058,7 +1072,7 @@ const renderTrades = (trades, { el = $('tradeList'), source = allTrades, readOnl
         ${arr(t.setups).map(s=>`<span class="trade-badge">${esc(s)}</span>`).join('')}
         ${t.rr?`<span class="trade-badge">R:R ${num(t.rr)}</span>`:''}
         ${t.emocional?`<span class="trade-badge">${esc(t.emocional)}</span>`:''}
-        ${t.adhPct!=null?`<span class="trade-badge ${t.adhPct>=75?'txt-gain':'txt-loss'}">Plan ${num(t.adhPct)}%</span>`:''}
+        ${(a => a!=null?`<span class="trade-badge ${a>=75?'txt-gain':'txt-loss'}">Plan ${a}%</span>`:'')(adhPctOf(t))}
       </div>
     </div>`).join('');
 
@@ -1103,7 +1117,7 @@ const openDetail = (id, { source = allTrades, readOnly = false } = {}) => {
     </div>
     ${arr(t.setups).length?`<div class="d-sec"><div class="d-label d-label--sec">Setups</div><div class="chips">${arr(t.setups).map(s=>`<span class="trade-badge">${esc(s)}</span>`).join('')}</div></div>`:''}
     ${arr(t.errores).length?`<div class="d-sec"><div class="d-label d-label--sec txt-loss">Errores</div><div class="chips">${arr(t.errores).map(e=>`<span class="trade-badge txt-loss">${esc(e)}</span>`).join('')}</div></div>`:''}
-    ${t.adhPct!=null?`<div class="d-sec"><div class="d-label d-label--sec">Adherencia al plan</div><div class="d-strong ${t.adhPct>=75?'txt-gain':'txt-loss'}">${num(t.adhPct)}%</div></div>`:''}
+    ${(a => a!=null?`<div class="d-sec"><div class="d-label d-label--sec">Adherencia al plan</div><div class="d-strong ${a>=75?'txt-gain':'txt-loss'}">${a}%</div></div>`:'')(adhPctOf(t))}
     ${t.notas?`<div class="d-sec"><div class="d-label d-label--sec">Notas</div><p class="d-text">${esc(t.notas)}</p></div>`:''}
     ${t.lecciones?`<div class="d-sec"><div class="d-label d-label--sec">Lecciones</div><p class="d-text">${esc(t.lecciones)}</p></div>`:''}
     ${(t.imgTfs||[]).length||(t.imgs&&Object.keys(t.imgs).length)?`
@@ -1229,13 +1243,6 @@ document.addEventListener('keydown', e => {
 });
 
 // ── KPIs (puro: sirve para mi dashboard y para el alumno) ──
-// Preguntas de adherencia y la respuesta que cuenta como disciplinada (SL: "no lo moví" es lo correcto).
-const ADH_Q = [
-  { k:'kz',    label:'Entró en Killzone',        good:'si' },
-  { k:'setup', label:'Setup confirmado',         good:'si' },
-  { k:'size',  label:'Respetó el tamaño',        good:'si' },
-  { k:'sl',    label:'No movió el SL en contra', good:'no' },
-];
 const pctTxt = p => p == null ? '—' : p + '%';
 const n0 = v => Number.isFinite(Number(v)) ? Number(v) : 0;   // dato manipulado → 0, nunca concatena texto
 const computeKPIs = (trades) => {
@@ -1259,7 +1266,7 @@ const computeKPIs = (trades) => {
   const bestDay = dayVals.length ? Math.max(...dayVals) : null;
   const worstDay = dayVals.length ? Math.min(...dayVals) : null;
 
-  const adhVals = trades.filter(t=>t.adhPct!=null).map(t=>n0(t.adhPct));
+  const adhVals = trades.map(adhPctOf).filter(v => v != null);
   const adh = adhVals.length?Math.round(adhVals.reduce((a,b)=>a+b,0)/adhVals.length):null;   // null → "—"
 
   const adhObj = t => (t.adherencia && typeof t.adherencia === 'object') ? t.adherencia : {};
