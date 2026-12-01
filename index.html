@@ -79,7 +79,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .stat-card{background:var(--surface);border-radius:10px;padding:14px;border:1px solid var(--border);text-align:center}
 .stat-label{font-size:10px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
 .stat-val{font-family:'DM Mono',monospace;font-size:22px;font-weight:700;color:var(--text-strong)}
-.stat-val.grn{color:var(--gain)}.stat-val.red{color:var(--loss)}.stat-val.ora{color:var(--mentor)}.stat-val.cel{color:var(--accent)}
+.stat-val.grn{color:var(--gain)}.stat-val.red{color:var(--loss)}.stat-val.ora{color:var(--mentor)}.stat-val.cel{color:var(--accent)}.stat-val.is-empty{color:var(--text-muted)}
 .stat-sub{font-size:10px;color:var(--text-muted);margin-top:3px}
 /* CHART */
 .chart-wrap{background:var(--surface);border-radius:10px;padding:16px;margin-bottom:14px;border:1px solid var(--border)}
@@ -228,7 +228,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 .save-bar button{white-space:nowrap}
 .save-bar #cancelBtn{padding:9px 12px}
 .btn-step:disabled{opacity:.35;cursor:default}
-@media(max-width:899px){.save-bar{bottom:var(--bnav-h);padding-bottom:22px}}
+@media(max-width:899px){
+  .save-bar{bottom:var(--bnav-h);padding-bottom:22px}
+  body.on-nueva .nav{display:none}
+  body.on-nueva .save-bar{bottom:0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  body.on-nueva.authed #appContent{padding-bottom:0}
+  body.on-nueva .toast{bottom:84px}
+}
 /* EVIDENCIA: bloques filtro / inversión / resultado */
 .evid-group{margin-bottom:16px}
 .evid-title{font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
@@ -319,7 +325,7 @@ progress.bar.bar--gain{color:var(--gain)}progress.bar.bar--be{color:var(--be)}pr
     <div class="stat-card"><div class="stat-label">Total operaciones</div><div class="stat-val cel" id="sTotal">0</div></div>
     <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-val grn" id="sWR">0%</div></div>
     <div class="stat-card"><div class="stat-label">PnL Total</div><div class="stat-val" id="sPnL">$0</div></div>
-    <div class="stat-card"><div class="stat-label">R:R Promedio</div><div class="stat-val ora" id="sRR">0</div></div>
+    <div class="stat-card"><div class="stat-label">R:R Promedio</div><div class="stat-val" id="sRR">0</div></div>
   </div>
   <div class="stats-grid">
     <div class="stat-card"><div class="stat-label">Racha actual</div><div class="stat-val" id="sStreak">0</div><div class="stat-sub" id="sStreakT">—</div></div>
@@ -821,7 +827,11 @@ const getCustomFields = () => {
 };
 
 // ── TAB NAVIGATION ──
+let curTab = 'dashboard', prevTab = 'dashboard';
 const showTab = (tab) => {
+  if(tab === 'nueva' && curTab !== 'nueva') prevTab = curTab;      // Cancelar vuelve acá (en celular no hay barra)
+  curTab = tab;
+  document.body.classList.toggle('on-nueva', tab === 'nueva');
   document.querySelectorAll('[id^="tab-"]').forEach(t => t.hidden = t.id !== 'tab-'+tab);
   window.scrollTo(0, 0);
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
@@ -980,7 +990,7 @@ const cancelEdit = () => {
   $('saveBtn').textContent = '💾 Guardar operación';
   clearFormFields();
 };
-$('cancelBtn').addEventListener('click', cancelEdit);
+$('cancelBtn').addEventListener('click', () => { cancelEdit(); showTab(prevTab); });
 
 // ── DELETE ──
 const deleteTrade = async (id) => {
@@ -1299,7 +1309,12 @@ const computeKPIs = (trades) => {
 const fmtBestDay  = v => v == null ? '—' : v > 0 ? fmtPnL(v) : 'sin días en ganancia';
 const fmtWorstDay = v => v == null ? '—' : v < 0 ? fmtPnL(v) : 'sin días en pérdida';
 // texto sin cifras (p. ej. "sin días en pérdida") va en cuerpo chico para no desbordar la tarjeta
-const setStat = (id, txt) => { const el = $(id); el.textContent = txt; el.classList.toggle('stat-val--text', !/\d/.test(txt) && txt !== '—'); };
+const setStat = (id, txt) => {
+  const el = $(id), isText = !/\d/.test(txt) && txt !== '—';
+  el.textContent = txt;
+  el.classList.toggle('stat-val--text', isText);
+  el.classList.toggle('is-empty', isText);                          // "sin días en pérdida": neutro, no rojo
+};
 
 // ── DISCIPLINA + ERRORES FRECUENTES (dashboard propio y del alumno) ──
 const barCls = p => p == null ? '' : p >= 75 ? 'bar--gain' : p >= 50 ? 'bar--be' : 'bar--loss';
