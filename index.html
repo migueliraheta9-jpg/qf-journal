@@ -607,6 +607,8 @@ $('saveBtn').addEventListener('click', async () => {
     customTags: getActiveTags('custom-tags'),
     emocional: getActiveTags('emo-tags')[0]||null,
     errores: getActiveTags('error-tags'),
+    notas: $('f-notas').value.trim(),
+    lecciones: $('f-lecciones').value.trim(),
     adherencia, adhPct, imgs,
     customFields: getCustomFields(),
     updatedAt: new Date().toISOString()
