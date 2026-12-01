@@ -488,6 +488,33 @@ const fmtPnL = (v) => v != null ? (v >= 0 ? '+' : '') + Number(v).toFixed(2) + '
 const getActiveTags = (containerId) =>
   Array.from(document.querySelectorAll(`#${containerId} .tag.active`)).map(t => t.textContent.trim());
 
+// Devuelve el tag con ese nombre en su contenedor; si no existe, lo crea igual que "+ Agregar". null si el nombre es vacío.
+const ensureTag = (containerId, name) => {
+  name = String(name ?? '').trim();
+  if (!name) return null;
+  const wrap = $(containerId);
+  const found = [...wrap.querySelectorAll('.tag')].find(t => t.textContent.trim() === name);
+  if (found) return found;
+  const addBtn = wrap.querySelector('.tag-add');
+  const tag = document.createElement('div');
+  tag.className = 'tag';
+  tag.dataset.group = addBtn.dataset.group;
+  if (addBtn.dataset.single) tag.dataset.single = 'true';
+  tag.textContent = name;                           // textContent: sin riesgo de inyección
+  wrap.insertBefore(tag, addBtn);
+  return tag;
+};
+
+// Catálogo persistente: crea (inactivos) los tags usados en trades guardados que no estén en el HTML.
+const syncTagCatalog = (trades) => {
+  trades.forEach(t => {
+    (t.setups || []).forEach(n => ensureTag('setup-tags', n));
+    (t.customTags || []).forEach(n => ensureTag('custom-tags', n));
+    (t.errores || []).forEach(n => ensureTag('error-tags', n));
+    if (t.emocional) ensureTag('emo-tags', t.emocional);
+  });
+};
+
 const getAdhVal = (groupId) => {
   const btn = document.querySelector(`#${groupId} .adh-btn.sel-si, #${groupId} .adh-btn.sel-no`);
   return btn ? btn.dataset.val : null;
@@ -626,6 +653,7 @@ async function loadTrades() {
     const snap = await getDocs(query(collection(db,'trades'), where('uid','==',currentUser.uid)));
     allTrades = snap.docs.map(d=>({id:d.id,...d.data()}))
       .sort((a,b) => ((b.fecha||'')+(b.hora||'')).localeCompare((a.fecha||'')+(a.hora||'')));
+    syncTagCatalog(allTrades);
     renderTrades(allTrades);
     updateDashboard();
     renderCalendar();
@@ -755,6 +783,7 @@ const deleteTrade = async (id) => {
 const editTrade = (id) => {
   const t = allTrades.find(x=>x.id===id);
   if(!t) return;
+  clearFormFields();                                 // tags, adherencia, imágenes, campos personalizados
   editingId = id;
   closeModal();
   showTab('nueva');
@@ -767,23 +796,19 @@ const editTrade = (id) => {
     'f-pips':t.pips,'f-pnl':t.pnl,'f-rr':t.rr,'f-resultado':t.resultado,
     'f-tf':t.tf,'f-kz':t.kz,'f-sesion':t.sesion,'f-notas':t.notas,'f-lecciones':t.lecciones
   };
-  Object.entries(fields).forEach(([id,v]) => { if($(id) && v!=null) $(id).value = v; });
+  // v ?? '': un campo ausente queda vacío (p. ej. sin hora → hora vacía, no la de setDefaultDate)
+  Object.entries(fields).forEach(([id,v]) => { if($(id)) $(id).value = v ?? ''; });
 
-  // Restore tags
-  const restoreTags = (containerId, list) => {
-    if(!list) return;
-    document.querySelectorAll(`#${containerId} .tag`).forEach(tag => {
-      if(list.includes(tag.textContent.trim())) tag.classList.add('active');
-    });
-  };
+  // Restore tags (crea en el DOM los personalizados que falten)
+  const restoreTags = (containerId, list) =>
+    (list || []).forEach(name => ensureTag(containerId, name)?.classList.add('active'));
   restoreTags('setup-tags', t.setups);
   restoreTags('custom-tags', t.customTags);
   restoreTags('error-tags', t.errores);
-  if(t.emocional) {
-    document.querySelectorAll('#emo-tags .tag').forEach(tag => {
-      if(tag.textContent.trim() === t.emocional) tag.classList.add('active');
-    });
-  }
+  if(t.emocional) restoreTags('emo-tags', [t.emocional]);
+
+  // Restore campos personalizados
+  Object.entries(t.customFields || {}).forEach(([k, v]) => addCustomFieldRow(k, v));
 
   // Restore adherencia
   if(t.adherencia) {
@@ -795,9 +820,7 @@ const editTrade = (id) => {
     });
   }
 
-  // Restore images: casillas limpias y sin cambios pendientes; luego carga en segundo plano
-  TF_KEYS.forEach(k => setSlot(k, null, false));
-  imgDirty.clear();
+  // Restore images en segundo plano (clearFormFields ya vació casillas e imgDirty)
   loadImgs(t).then(imgs => {
     if(editingId !== id) return;                                   // se canceló o se abrió otro
     TF_KEYS.forEach(k => { if(imgs[k] && !imgDirty.has(k)) setSlot(k, imgs[k], false); });
@@ -1194,13 +1217,8 @@ document.querySelectorAll('.tags-wrap').forEach(wrap => {
 
     if(addBtn) {
       const name = prompt('Nombre del tag:');
-      if(!name) return;
-      const newTag = document.createElement('div');
-      newTag.className = 'tag';
-      newTag.dataset.group = addBtn.dataset.group;
-      if(addBtn.dataset.single) newTag.dataset.single = 'true';
-      newTag.textContent = name;
-      wrap.insertBefore(newTag, addBtn);
+      if(!name?.trim()) return;
+      ensureTag(wrap.id, name);
       return;
     }
 
@@ -1256,7 +1274,7 @@ $('f-pnl').addEventListener('input', () => {
 });
 
 // ── UI EVENTS: Custom fields ──
-$('addFieldBtn').addEventListener('click', () => {
+const addCustomFieldRow = (k = '', v = '') => {
   const list = $('custom-fields-list');
   const row = document.createElement('div');
   row.className = 'fg custom-field-row';
@@ -1268,8 +1286,11 @@ $('addFieldBtn').addEventListener('click', () => {
       <button style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px">✕</button>
     </div>`;
   row.querySelector('button').addEventListener('click', () => row.remove());
+  row.querySelector('.cf-key').value = k;
+  row.querySelector('.cf-val').value = v == null ? '' : String(v);
   list.appendChild(row);
-});
+};
+$('addFieldBtn').addEventListener('click', () => addCustomFieldRow());
 
 // ── INIT ──
 showTab('dashboard');
