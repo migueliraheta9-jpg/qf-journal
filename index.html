@@ -73,6 +73,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--gd);min-h
 .img-upload input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .img-upload-label{font-size:12px;color:var(--gt);pointer-events:none}
 .img-preview{width:100%;max-height:120px;object-fit:cover;border-radius:6px;margin-top:8px;display:none}
+.img-clear{position:absolute;top:6px;right:6px;z-index:2;display:none;width:24px;height:24px;border:none;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:12px;line-height:1;cursor:pointer}
 /* BTNS */
 .btn-row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .btn-primary{background:var(--blue);color:var(--wh);border:none;border-radius:7px;padding:10px 20px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;font-family:'DM Sans',sans-serif}
@@ -317,25 +318,44 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--gd);min-h
     <div class="card-hdr"><div class="card-num">4</div><div class="card-title">Evidencia visual</div></div>
     <p style="font-size:11px;color:var(--gt);margin-bottom:10px">Imágenes comprimidas automáticamente antes de guardarse.</p>
     <div class="fg t">
+      <div class="field"><label>Captura Trimestral</label>
+        <div class="img-upload">
+          <input type="file" accept="image/*" data-key="trimestral">
+          <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
+          <img id="prev-trimestral" class="img-preview">
+          <button type="button" class="img-clear" data-key="trimestral" title="Quitar imagen">✕</button>
+        </div>
+      </div>
       <div class="field"><label>Captura Mensual</label>
         <div class="img-upload">
           <input type="file" accept="image/*" data-key="mensual">
-          <div class="img-upload-label">📷 Subir imagen</div>
+          <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
           <img id="prev-mensual" class="img-preview">
+          <button type="button" class="img-clear" data-key="mensual" title="Quitar imagen">✕</button>
         </div>
       </div>
       <div class="field"><label>Captura Semanal</label>
         <div class="img-upload">
           <input type="file" accept="image/*" data-key="semanal">
-          <div class="img-upload-label">📷 Subir imagen</div>
+          <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
           <img id="prev-semanal" class="img-preview">
+          <button type="button" class="img-clear" data-key="semanal" title="Quitar imagen">✕</button>
         </div>
       </div>
-      <div class="field"><label>Captura Entrada (1H)</label>
+      <div class="field"><label>Captura Diario</label>
+        <div class="img-upload">
+          <input type="file" accept="image/*" data-key="diario">
+          <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
+          <img id="prev-diario" class="img-preview">
+          <button type="button" class="img-clear" data-key="diario" title="Quitar imagen">✕</button>
+        </div>
+      </div>
+      <div class="field"><label>Captura Entrada H1</label>
         <div class="img-upload">
           <input type="file" accept="image/*" data-key="entrada">
-          <div class="img-upload-label">📷 Subir imagen</div>
+          <div class="img-upload-label">📷 Subir o pegar (Ctrl+V)</div>
           <img id="prev-entrada" class="img-preview">
+          <button type="button" class="img-clear" data-key="entrada" title="Quitar imagen">✕</button>
         </div>
       </div>
     </div>
@@ -416,7 +436,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--gd);min-h
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, collection, addDoc, getDocs, doc, deleteDoc, updateDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, query, where, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ── FIREBASE ──
 const app = initializeApp({
@@ -438,8 +458,20 @@ let editingId = null;
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 
-// imgStore — FIXED: now inside module, accessible to all functions
-const imgStore = { mensual: null, semanal: null, entrada: null };
+// ── TEMPORALIDADES / IMÁGENES ──
+// Orden único para formulario, detalle y lightbox. 'entrada' conserva la clave legacy.
+const TF_ORDER = [
+  { key:'trimestral', label:'Trimestral' },
+  { key:'mensual',    label:'Mensual' },
+  { key:'semanal',    label:'Semanal' },
+  { key:'diario',     label:'Diario' },
+  { key:'entrada',    label:'Entrada H1' },
+];
+const TF_KEYS = TF_ORDER.map(t => t.key);
+const IMG_MAX_W = 1600, IMG_MAX_CHARS = 900_000;   // tope del dataURL guardado (límite doc 1 MiB)
+const imgStore = Object.fromEntries(TF_KEYS.map(k => [k, null]));
+const imgDirty = new Set();   // tfs cambiadas/quitadas en el formulario (las únicas que se escriben)
+const imgCache = new Map();   // tradeId → {tf: dataURL}
 
 // ── HELPERS ──
 const $ = id => document.getElementById(id);
@@ -467,11 +499,8 @@ const clearFormFields = () => {
     .forEach(id => { const el = $(id); if(el) el.value = ''; });
   document.querySelectorAll('#tab-nueva .tag.active').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.adh-btn').forEach(b => { b.classList.remove('sel-si','sel-no'); });
-  ['mensual','semanal','entrada'].forEach(k => {
-    imgStore[k] = null;
-    const prev = $(`prev-${k}`);
-    if(prev) { prev.src = ''; prev.style.display = 'none'; }
-  });
+  TF_KEYS.forEach(k => setSlot(k, null, false));
+  imgDirty.clear();
   $('custom-fields-list').innerHTML = '';
   setDefaultDate();
 };
@@ -482,24 +511,60 @@ const setDefaultDate = () => {
   $('f-hora').value = d.toTimeString().slice(0,5);
 };
 
-const compressImage = (file) => new Promise((resolve) => {
-  const reader = new FileReader();
-  reader.onload = e => {
-    const img = new Image();
-    img.onload = () => {
-      const maxW = 800, maxH = 600;
-      let w = img.width, h = img.height;
-      if(w > maxW){ h = Math.round(h * maxW / w); w = maxW; }
-      if(h > maxH){ w = Math.round(w * maxH / h); h = maxH; }
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      resolve(canvas.toDataURL('image/jpeg', 0.7));
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-});
+// Máx 1600 px de ancho, JPEG 0.8; si no entra bajo IMG_MAX_CHARS baja calidad y luego escala. null = no entra.
+const compressImage = async (file) => {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if (w > IMG_MAX_W) { h = Math.round(h * IMG_MAX_W / w); w = IMG_MAX_W; }
+    const c = document.createElement('canvas');
+    for (const scale of [1, 0.75, 0.5]) {
+      c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);   // PNG transparente → fondo blanco
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      for (const q of [0.8, 0.7, 0.6]) {
+        const data = c.toDataURL('image/jpeg', q);
+        if (data.length <= IMG_MAX_CHARS) return data;
+      }
+    }
+    return null;
+  } finally { URL.revokeObjectURL(url); }
+};
+
+// Pinta una casilla del formulario. dirty=false para cargas (edición/limpieza), true para cambios del usuario.
+const setSlot = (key, data, dirty = true) => {
+  imgStore[key] = data;
+  if (dirty) imgDirty.add(key);
+  const prev = $(`prev-${key}`);
+  if (prev) {
+    if (data) prev.src = data; else prev.removeAttribute('src');
+    prev.style.display = data ? 'block' : 'none';
+  }
+  const clr = document.querySelector(`.img-clear[data-key="${key}"]`);
+  if (clr) clr.style.display = data ? 'block' : 'none';
+};
+
+const handleSlotFile = async (key, file) => {
+  if (!file?.type?.startsWith('image/')) return;
+  const data = await compressImage(file).catch(() => null);
+  if (!data) { toast('Imagen demasiado grande o inválida','error'); return; }
+  setSlot(key, data);
+};
+
+// Imágenes de un trade: legacy embebido (t.imgs) + subcolección (gana la subcolección). Solo bajo demanda.
+const loadImgs = async (t) => {
+  if (imgCache.has(t.id)) return imgCache.get(t.id);
+  const out = { ...(t.imgs || {}) };
+  if (t.imgTfs?.length) {
+    const snap = await getDocs(query(collection(db,'trades',t.id,'imgs'), where('uid','==',t.uid)));
+    snap.forEach(d => { out[d.id] = d.data().data; });
+  }
+  imgCache.set(t.id, out);
+  if (imgCache.size > 10) imgCache.delete(imgCache.keys().next().value);
+  return out;
+};
 
 const getCustomFields = () => {
   const r = {};
@@ -565,7 +630,8 @@ async function loadTrades() {
     updateDashboard();
     renderCalendar();
   } catch(e) {
-    $('tradeList').innerHTML = '<div class="empty"><div class="empty-icon">📋</div>¡Registra tu primera operación!</div>';
+    console.error(e);
+    toast('Error al cargar operaciones','error');
   }
 }
 
@@ -582,9 +648,10 @@ $('saveBtn').addEventListener('click', async () => {
   const yes = Object.values(adherencia).filter(v=>v==='si').length;
   const adhPct = answered > 0 ? Math.round(yes/answered*100) : null;
 
-  // Only include non-null images
-  const imgs = {};
-  ['mensual','semanal','entrada'].forEach(k => { if(imgStore[k]) imgs[k] = imgStore[k]; });
+  // Imágenes: van a trades/{id}/imgs/{tf}. El trade NO lleva la clave imgs (borraría el legacy en un update).
+  const orig = editingId ? allTrades.find(x => x.id === editingId) : null;
+  const prevTfs = orig?.imgTfs || [];
+  const imgTfs = TF_KEYS.filter(k => imgDirty.has(k) ? !!imgStore[k] : prevTfs.includes(k));
 
   const trade = {
     uid: currentUser.uid,
@@ -609,13 +676,13 @@ $('saveBtn').addEventListener('click', async () => {
     errores: getActiveTags('error-tags'),
     notas: $('f-notas').value.trim(),
     lecciones: $('f-lecciones').value.trim(),
-    adherencia, adhPct, imgs,
+    adherencia, adhPct, imgTfs,
     customFields: getCustomFields(),
     updatedAt: new Date().toISOString()
   };
 
   if(JSON.stringify(trade).length > 900000) {
-    toast('Imágenes demasiado grandes. Reduce el tamaño.','error');
+    toast('Operación demasiado grande. Reduce el texto.','error');
     return;
   }
 
@@ -624,14 +691,25 @@ $('saveBtn').addEventListener('click', async () => {
   btn.textContent = '⏳ Guardando...';
 
   try {
+    // Un solo batch atómico: trade + imágenes se escriben juntos o nada.
+    const tradeRef = editingId ? doc(db,'trades',editingId) : doc(collection(db,'trades'));
+    const batch = writeBatch(db);
     if(editingId) {
-      await updateDoc(doc(db,'trades',editingId), trade);
-      toast('Operación actualizada ✅','success');
+      const upd = { ...trade };
+      // legacy embebido reemplazado o quitado → se borra solo esa clave
+      imgDirty.forEach(k => { if(orig?.imgs?.[k]) upd[`imgs.${k}`] = deleteField(); });
+      batch.update(tradeRef, upd);
     } else {
-      trade.createdAt = new Date().toISOString();
-      await addDoc(collection(db,'trades'), trade);
-      toast('Operación guardada ✅','success');
+      batch.set(tradeRef, { ...trade, createdAt: trade.updatedAt });
     }
+    imgDirty.forEach(k => {
+      const ref = doc(tradeRef, 'imgs', k);
+      if(imgStore[k]) batch.set(ref, { uid: currentUser.uid, tf: k, data: imgStore[k], updatedAt: trade.updatedAt });
+      else if(prevTfs.includes(k)) batch.delete(ref);
+    });
+    await batch.commit();
+    imgCache.delete(tradeRef.id);
+    toast(editingId ? 'Operación actualizada ✅' : 'Operación guardada ✅','success');
     cancelEdit();
     await loadTrades();
     showTab('historial');
@@ -656,10 +734,21 @@ $('cancelBtn').addEventListener('click', cancelEdit);
 // ── DELETE ──
 const deleteTrade = async (id) => {
   if(!confirm('¿Eliminar esta operación?')) return;
-  await deleteDoc(doc(db,'trades',id));
-  toast('Operación eliminada');
-  closeModal();
-  await loadTrades();
+  try {
+    // subcolección + trade en un batch; se consulta siempre para no dejar huérfanas
+    const subs = await getDocs(query(collection(db,'trades',id,'imgs'), where('uid','==',currentUser.uid)));
+    const batch = writeBatch(db);
+    subs.forEach(d => batch.delete(d.ref));
+    batch.delete(doc(db,'trades',id));
+    await batch.commit();
+    imgCache.delete(id);
+    toast('Operación eliminada');
+    closeModal();
+    await loadTrades();
+  } catch(e) {
+    console.error(e);
+    toast('Error al eliminar','error');
+  }
 };
 
 // ── EDIT ──
@@ -706,16 +795,13 @@ const editTrade = (id) => {
     });
   }
 
-  // Restore images — FIXED: key matches 'mensual'|'semanal'|'entrada'
-  if(t.imgs) {
-    ['mensual','semanal','entrada'].forEach(k => {
-      if(t.imgs[k]) {
-        imgStore[k] = t.imgs[k];
-        const prev = $(`prev-${k}`);
-        if(prev) { prev.src = t.imgs[k]; prev.style.display = 'block'; }
-      }
-    });
-  }
+  // Restore images: casillas limpias y sin cambios pendientes; luego carga en segundo plano
+  TF_KEYS.forEach(k => setSlot(k, null, false));
+  imgDirty.clear();
+  loadImgs(t).then(imgs => {
+    if(editingId !== id) return;                                   // se canceló o se abrió otro
+    TF_KEYS.forEach(k => { if(imgs[k] && !imgDirty.has(k)) setSlot(k, imgs[k], false); });
+  }).catch(e => { console.error(e); toast('No se pudieron cargar las imágenes','error'); });
 };
 
 // ── RENDER TRADES ──
@@ -791,11 +877,9 @@ const openDetail = (id) => {
     ${t.adhPct!=null?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Adherencia al plan</div><div style="font-weight:700;color:${t.adhPct>=75?'var(--grn)':'var(--red)'}">${t.adhPct}%</div></div>`:''}
     ${t.notas?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Notas</div><p style="font-size:12px;line-height:1.6">${t.notas}</p></div>`:''}
     ${t.lecciones?`<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Lecciones</div><p style="font-size:12px;line-height:1.6">${t.lecciones}</p></div>`:''}
-    ${t.imgs&&Object.keys(t.imgs).length?`
+    ${(t.imgTfs||[]).length||(t.imgs&&Object.keys(t.imgs).length)?`
       <div style="margin-bottom:14px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:8px">Evidencia visual</div>
-      <div class="modal-imgs">${Object.entries(t.imgs).map(([k,v])=>`
-        <div><div style="font-size:9px;color:var(--gt);margin-bottom:3px;text-transform:uppercase">${k}</div>
-        <img class="modal-img" src="${v}" data-label="${k}"></div>`).join('')}</div></div>`:''}
+      <div class="modal-imgs" id="detailImgs"><div style="font-size:11px;color:var(--gt)">Cargando evidencia…</div></div></div>`:''}
     ${t.customFields&&Object.keys(t.customFields).length?`
       <div style="margin-bottom:10px"><div style="font-size:10px;color:var(--gt);text-transform:uppercase;font-weight:600;margin-bottom:5px">Campos personalizados</div>
       ${Object.entries(t.customFields).map(([k,v])=>`<div style="font-size:12px;margin-bottom:3px"><strong>${k}:</strong> ${v}</div>`).join('')}</div>`:''}
@@ -804,9 +888,23 @@ const openDetail = (id) => {
       <button class="btn-danger" data-delete="${t.id}">🗑 Eliminar</button>
     </div>`;
 
-  const thumbs = [...$('modalBody').querySelectorAll('.modal-img')];
-  const lbItems = thumbs.map(img => ({ src: img.src, label: img.dataset.label }));
-  thumbs.forEach((img, i) => img.addEventListener('click', () => openLightbox(lbItems, i)));
+  const box = $('detailImgs');
+  if(box) loadImgs(t).then(imgs => {
+    if(!box.isConnected) return;                                   // se abrió otro detalle mientras cargaba
+    const items = TF_ORDER.filter(tf => imgs[tf.key]).map(tf => ({ src: imgs[tf.key], label: tf.label }));
+    if(!items.length) { box.innerHTML = '<div style="font-size:11px;color:var(--gt)">Sin imágenes</div>'; return; }
+    box.innerHTML = items.map((it, i) => `
+      <div><div style="font-size:9px;color:var(--gt);margin-bottom:3px;text-transform:uppercase">${it.label}</div>
+      <img class="modal-img" data-i="${i}"></div>`).join('');
+    box.querySelectorAll('.modal-img').forEach(img => {
+      const i = +img.dataset.i;
+      img.src = items[i].src;
+      img.addEventListener('click', () => openLightbox(items, i));
+    });
+  }).catch(e => {
+    console.error(e);
+    if(box.isConnected) box.innerHTML = '<div style="font-size:11px;color:var(--red)">No se pudieron cargar las imágenes</div>';
+  });
   $('modalBody').querySelector('[data-edit]')?.addEventListener('click', e => editTrade(e.target.dataset.edit));
   $('modalBody').querySelector('[data-delete]')?.addEventListener('click', e => deleteTrade(e.target.dataset.delete));
   $('detailModal').classList.add('open');
@@ -1125,16 +1223,30 @@ document.querySelectorAll('.adh-toggle').forEach(toggle => {
   });
 });
 
-// ── UI EVENTS: IMAGE UPLOAD ──
+// ── UI EVENTS: IMAGE UPLOAD / PASTE / QUITAR ──
 document.querySelectorAll('.img-upload input[type=file]').forEach(input => {
   input.addEventListener('change', async () => {
-    if(!input.files[0]) return;
-    const key = input.dataset.key; // 'mensual' | 'semanal' | 'entrada'
-    const compressed = await compressImage(input.files[0]);
-    imgStore[key] = compressed;
-    const prev = $(`prev-${key}`);
-    if(prev) { prev.src = compressed; prev.style.display = 'block'; }
+    const file = input.files[0];
+    input.value = '';                                // permite volver a elegir el mismo archivo
+    if(file) await handleSlotFile(input.dataset.key, file);
   });
+});
+document.querySelectorAll('.img-clear').forEach(btn => {
+  btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); setSlot(btn.dataset.key, null); });
+});
+// Ctrl+V: casilla con foco → casilla bajo el mouse → primera vacía según TF_ORDER
+document.addEventListener('paste', e => {
+  if($('tab-nueva').offsetParent === null) return;                 // formulario no visible
+  const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+  if(!item) return;
+  const ae = document.activeElement;
+  const slot = ae?.closest?.('.img-upload') || document.querySelector('.img-upload:hover');
+  const inText = ae && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && ae.type !== 'file'));
+  if(!slot && inText) return;                                      // pegando en un campo de texto: normal
+  const key = slot ? slot.querySelector('input[type=file]').dataset.key : TF_KEYS.find(k => !imgStore[k]);
+  e.preventDefault();
+  if(!key) { toast('Todas las casillas tienen imagen; quitá una o pegá sobre la que querés reemplazar','error'); return; }
+  handleSlotFile(key, item.getAsFile());
 });
 
 // ── UI EVENTS: PNL auto-result ──
